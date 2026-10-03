@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" width="480" height="480">
+  <defs>
+    <linearGradient id="ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f5b301"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="240" cy="150" r="118" fill="none" stroke="url(#ring)" stroke-width="6"/>
+  <circle cx="240" cy="150" r="96" fill="#1d4ed8"/>
+  <text x="240" y="182" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="92" fill="#ffffff">EF</text>
+
+  <text x="240" y="330" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="54" fill="#1e3a8a">ELUMALAIYAN</text>
+  <text x="240" y="382" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="34" letter-spacing="6" fill="#15803d">FINANCE</text>
+  <text x="240" y="420" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-style="italic" font-size="20" fill="#334155">Trusted Growth · Steady Savings</text>
+</svg>
