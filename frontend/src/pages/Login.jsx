@@ -50,6 +50,7 @@ export default function Login() {
         <div className="login-field">
           <label className="login-label">USERNAME</label>
           <div className="login-input-wrap">
+            <span className="login-leading-icon"><IconUser /></span>
             <input
               type="text"
               value={username}
@@ -58,7 +59,7 @@ export default function Login() {
               autoComplete="username"
               required
               placeholder="admin"
-              className="login-input"
+              className="login-input with-icon"
             />
           </div>
         </div>
@@ -66,6 +67,7 @@ export default function Login() {
         <div className="login-field">
           <label className="login-label">PASSWORD</label>
           <div className="login-input-wrap">
+            <span className="login-leading-icon"><IconLock /></span>
             <input
               type={showPassword ? 'text' : 'password'}
               value={password}
@@ -73,7 +75,7 @@ export default function Login() {
               autoComplete="current-password"
               required
               placeholder="••••••••"
-              className="login-input"
+              className="login-input with-icon"
             />
             <button
               type="button"

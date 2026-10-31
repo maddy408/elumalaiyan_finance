@@ -68,11 +68,11 @@ export default function Collection() {
               <tr>
                 <th>Customer</th>
                 <th>Chit</th>
-                <th className="right">Chit Amount</th>
+                <th className="right">Due to Pay</th>
                 <th className="right">Installment</th>
                 <th>Next Due</th>
                 <th className="right">Fine</th>
-                <th className="right">Outstanding</th>
+                <th className="right">Chit Balance</th>
                 <th>Status</th>
                 <th></th>
               </tr>
@@ -96,15 +96,20 @@ export default function Collection() {
                       <div style={{ fontWeight: 700 }}>{loan.customer_name}</div>
                       <div className="muted" style={{ fontSize: 11 }}>{loan.customer_code} · <FiPhone size={10} style={{ verticalAlign: -1 }} /> {loan.mobile || '—'}</div>
                     </td>
-                    <td data-label="Chit"><span className="badge PENDING" style={{ textTransform: 'none' }}>{loan.code}</span></td>
-                    <td className="right" data-label="Chit Amount">{money(loan.principal_amount)}</td>
-                    <td className="right" data-label="Installment" style={{ fontWeight: 700 }}>{money(loan.installment_amount)}</td>
+                    <td data-label="Chit">
+                      <span className="badge PENDING" style={{ textTransform: 'none' }}>{loan.code}</span>
+                      <div className="muted" style={{ fontSize: 10, marginTop: 2 }}>{money(loan.principal_amount)} chit</div>
+                    </td>
+                    <td className="right" data-label="Due to Pay" style={{ fontWeight: 800, color: 'var(--rose)', fontSize: 13.5 }}>
+                      {money(nd ? nd.balance_amount : loan.installment_amount)}
+                    </td>
+                    <td className="right" data-label="Installment">{money(loan.installment_amount)}</td>
                     <td data-label="Next Due">
                       {nd ? <>{fmtDate(nd.due_date)} <span className="muted">(#{nd.installment_no})</span></> : '—'}
                     </td>
                     <td className="right" data-label="Fine">{fine > 0 ? money(fine) : '—'}</td>
-                    <td className="right" data-label="Outstanding">
-                      <b style={{ color: isDue ? '#f43f5e' : '#10b981' }}>{money(outstanding)}</b>
+                    <td className="right" data-label="Chit Balance">
+                      <span className="muted" style={{ fontWeight: 600, fontSize: 12 }}>{money(outstanding)}</span>
                     </td>
                     <td data-label="Status">
                       <span className={`badge ${statusBadge.cls}`}>{statusBadge.label}</span>

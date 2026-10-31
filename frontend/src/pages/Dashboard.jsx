@@ -54,19 +54,20 @@ export default function Dashboard() {
   // hero snapshot card above, so it isn't repeated here).
   const glanceCards = isAdmin
     ? [
-        { key: 'total_chit_amount', label: 'TOTAL CHITS', subtext: 'Combined face value of every chit', icon: <FiFileText />, value: c.total_chit_amount, tone: 'purple' },
-        { key: 'total_amount', label: 'TOTAL AMOUNT', subtext: 'Office Cash + Bank Cash', icon: <FiBarChart2 />, value: c.total_amount, tone: 'accent' },
-        { key: 'total_expense', label: 'TOTAL EXPENSE', subtext: 'All office expenses', icon: <FiTrendingDown />, value: c.total_expense, tone: 'rose' },
-        { key: 'total_income', label: 'TOTAL INCOME', subtext: 'All office income', icon: <FiTrendingUp />, value: c.total_income, tone: 'amber' },
+        { key: 'total_collection', label: 'ALL-TIME TOTAL COLLECTED', subtext: 'Cumulative historical collection since inception', icon: <FiTrendingUp />, value: c.total_collection, tone: 'emerald' },
+        { key: 'total_amount', label: 'CASH IN HAND + BANK', subtext: 'Current liquid office cash & bank balances', icon: <FiBarChart2 />, value: c.total_amount, tone: 'accent' },
+        { key: 'total_chit_amount', label: 'TOTAL CHIT VALUE', subtext: 'Combined portfolio face value of all chits', icon: <FiFileText />, value: c.total_chit_amount, tone: 'purple' },
+        { key: 'total_expense', label: 'TOTAL EXPENSE', subtext: 'Total office expenses recorded', icon: <FiTrendingDown />, value: c.total_expense, tone: 'rose' },
       ]
     : [
         { key: 'my_collection_today', label: 'COLLECTED TODAY', subtext: 'Today collected by you', icon: <FiTrendingUp />, value: c.my_collection_today, tone: 'emerald' },
         { key: 'my_collection_week', label: 'THIS WEEK', subtext: 'Collected so far this week', icon: <FiCalendar />, value: c.my_collection_week, tone: 'accent' },
         { key: 'my_collection_month', label: 'THIS MONTH', subtext: 'Collected so far this month', icon: <FiBarChart2 />, value: c.my_collection_month, tone: 'amber' },
+        { key: 'my_collection_total', label: 'YOUR ALL-TIME TOTAL', subtext: 'Your lifetime collections since joining', icon: <FiFileText />, value: c.my_collection_total, tone: 'purple' },
       ];
 
-  const heroAmount = isAdmin ? c.total_collection : c.my_collection_total;
-  const heroSub = isAdmin ? 'Total cash collected so far' : 'Your total collection so far';
+  const heroTodayCollected = today.collected ?? (isAdmin ? c.collected_today : c.my_collection_today) ?? 0;
+  const heroMonthCollected = isAdmin ? (c.monthly_collection || c.collected_month || 0) : (c.my_collection_month || 0);
 
   const perfCards = [
     { key: 'daily', label: 'Daily Chit Performance', icon: <FiSun />, period: "Today's collection", data: perf.daily },
@@ -97,22 +98,31 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Collection Snapshot */}
+      {/* Today's Collection Hero Snapshot */}
       <div className="dash-hero">
         <div>
-          <div className="dash-hero-label">Collection Snapshot</div>
-          <div className="dash-hero-amount">{money(heroAmount)}</div>
-          <div className="dash-hero-sub">{heroSub}</div>
+          <div className="dash-hero-label" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} />
+            TODAY'S COLLECTION (இன்றைய வசூல்)
+          </div>
+          <div className="dash-hero-amount">{money(heroTodayCollected)}</div>
+          <div className="dash-hero-sub">
+            {isAdmin ? 'Cash collected today across all active chits' : 'Cash collected by you today'}
+          </div>
         </div>
         <div className="dash-hero-divider" />
         <div className="dash-hero-figures">
           <div className="dash-hero-figure">
-            <div className="fig-label">Collected today</div>
-            <div className="fig-value">{money(today.collected)}</div>
+            <div className="fig-label">Pending Today (இன்று பாக்கி)</div>
+            <div className="fig-value" style={{ color: Number(today.pending || 0) > 0 ? '#f43f5e' : '#10b981' }}>
+              {money(today.pending)}
+            </div>
           </div>
           <div className="dash-hero-figure">
-            <div className="fig-label">Pending today</div>
-            <div className="fig-value">{money(today.pending)}</div>
+            <div className="fig-label">This Month (இந்த மாதம்)</div>
+            <div className="fig-value" style={{ color: '#1d4ed8' }}>
+              {money(heroMonthCollected)}
+            </div>
           </div>
         </div>
       </div>

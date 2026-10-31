@@ -104,9 +104,20 @@ function PasswordField({ label, value, onChange, autoComplete, error }) {
     <Field label={label} error={error}>
       <div className="input-icon-wrap">
         <IconLock />
-        <input type={show ? 'text' : 'password'} value={value} onChange={onChange} autoComplete={autoComplete} />
-        <button type="button" className="password-toggle-btn" onClick={() => setShow((s) => !s)} tabIndex={-1}
-          aria-label={show ? 'Hide password' : 'Show password'}>
+        <input
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={onChange}
+          autoComplete={autoComplete}
+          placeholder="••••••••"
+        />
+        <button
+          type="button"
+          className="password-toggle-btn"
+          onClick={() => setShow((s) => !s)}
+          tabIndex={-1}
+          aria-label={show ? 'Hide password' : 'Show password'}
+        >
           {show ? <IconEyeOff /> : <IconEye />}
         </button>
       </div>
@@ -172,7 +183,7 @@ function ChangePasswordTab({ toast }) {
           onChange={(e) => setF({ ...f, new_password: e.target.value })} />
         <PasswordField label="Confirm Password *" value={f.confirm_password} autoComplete="new-password" error={errors.confirm_password}
           onChange={(e) => setF({ ...f, confirm_password: e.target.value })} />
-        <button className="btn" disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Change Password'}</button>
+        <button className="btn" style={{ marginTop: 12, height: 40, padding: '0 20px', fontWeight: 700 }} disabled={busy} onClick={submit}>{busy ? 'Saving…' : 'Change Password'}</button>
       </div>
     </div>
   );
