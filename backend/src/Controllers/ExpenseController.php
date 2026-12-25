@@ -161,12 +161,15 @@ class ExpenseController
             'amount'       => 'nullable|numeric|min:0.01',
             'expense_date' => 'nullable|date',
             'category'     => 'nullable|string|max:64',
-            'account_id'   => 'required|int',
+            'account_id'   => 'nullable|int',
             'remarks'      => 'nullable|string|max:500',
         ])->validated();
         $fields = array_filter($in, fn($v) => $v !== null);
         if (!$fields) {
             throw HttpException::validation(['_' => ['Nothing to update']]);
+        }
+        if (isset($fields['account_id']) && !$db->scalar('SELECT 1 FROM accounts WHERE id = :id AND is_active = 1', ['id' => $fields['account_id']])) {
+            throw HttpException::validation(['account_id' => ['Please select a valid Cash or Bank account']]);
         }
         if (isset($fields['amount'])) {
             $fields['amount'] = number_format((float)$fields['amount'], 2, '.', '');
