@@ -6,6 +6,9 @@ import { useAuth } from './state/AuthContext';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Collection from './pages/Collection';
+import DailyCollection from './pages/DailyCollection';
+import SpecialCollection from './pages/SpecialCollection';
+import SpecialCustomers from './pages/SpecialCustomers';
 import CollectionChit from './pages/CollectionChit';
 import Pending from './pages/Pending';
 import Customers from './pages/Customers';
@@ -43,6 +46,9 @@ export default function App() {
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="collection" element={<RequirePerm perm="collection.view"><Collection /></RequirePerm>} />
+        <Route path="daily-collection" element={<RequirePerm perm="collection.view"><DailyCollection /></RequirePerm>} />
+        <Route path="special-collection" element={<RequirePerm perm="collection.view"><SpecialCollection /></RequirePerm>} />
+        <Route path="special-customers" element={<RequirePerm perm="customers.view"><SpecialCustomers /></RequirePerm>} />
         <Route path="collection/chit/:id" element={<RequirePerm perm="collection.view"><CollectionChit /></RequirePerm>} />
         <Route path="pending" element={<RequirePerm perm="pending.view"><Pending /></RequirePerm>} />
         <Route path="customers" element={<RequirePerm perm="customers.view"><Customers /></RequirePerm>} />

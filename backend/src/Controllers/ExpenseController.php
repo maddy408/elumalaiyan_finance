@@ -121,12 +121,12 @@ class ExpenseController
             'amount'       => 'required|numeric|min:0.01',
             'expense_date' => 'required|date',
             'category'     => 'required|string|max:64',
-            'account_id'   => 'nullable|int',
+            'account_id'   => 'required|int',
             'remarks'      => 'nullable|string|max:500',
         ])->validated();
         $db = Database::instance();
-        if ($in['account_id'] && !$db->scalar('SELECT 1 FROM accounts WHERE id = :id AND is_active = 1', ['id' => $in['account_id']])) {
-            throw HttpException::validation(['account_id' => ['Unknown or inactive account']]);
+        if (!$db->scalar('SELECT 1 FROM accounts WHERE id = :id AND is_active = 1', ['id' => $in['account_id']])) {
+            throw HttpException::validation(['account_id' => ['Please select a valid Cash or Bank account']]);
         }
         $id = $db->insert('expenses', [
             'amount'       => number_format((float)$in['amount'], 2, '.', ''),
@@ -161,7 +161,7 @@ class ExpenseController
             'amount'       => 'nullable|numeric|min:0.01',
             'expense_date' => 'nullable|date',
             'category'     => 'nullable|string|max:64',
-            'account_id'   => 'nullable|int',
+            'account_id'   => 'required|int',
             'remarks'      => 'nullable|string|max:500',
         ])->validated();
         $fields = array_filter($in, fn($v) => $v !== null);

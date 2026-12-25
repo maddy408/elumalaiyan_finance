@@ -748,33 +748,33 @@ class ReportController
             ['from' => $from, 'to' => $to]
         );
 
-        // 4. Due Amount
+        // 4. Due Amount (actual unpaid/pending balance due in the selected period)
         $dueAmount = (float) $db->scalar(
-            "SELECT COALESCE(SUM(i.payable_amount),0) FROM installments i
+            "SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i
              JOIN loans_or_chits l ON l.id = i.loan_id JOIN customers cu ON cu.id = l.customer_id
-             WHERE l.status <> 'cancelled' AND l.deleted_at IS NULL AND i.due_date BETWEEN :from AND :to $sc",
+             WHERE l.status = 'active' AND l.deleted_at IS NULL AND i.balance_amount > 0 AND i.due_date BETWEEN :from AND :to $sc",
             $p
         );
 
-        // 5. Outstanding Amount
+        // 5. Outstanding Amount (total unpaid balance across all active chits)
         $outstanding = (float) $db->scalar(
             "SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i
              JOIN loans_or_chits l ON l.id = i.loan_id JOIN customers cu ON cu.id = l.customer_id
-             WHERE l.status='active' AND l.deleted_at IS NULL AND i.balance_amount > 0 AND i.due_date <= :to $sc",
-            $sp + ['to' => $to]
+             WHERE l.status='active' AND l.deleted_at IS NULL AND i.balance_amount > 0 $sc",
+            $sp
         );
 
         $totalAmount = round($totalCollection + $income, 2);
         $profitLoss  = round($income - $expense, 2);
 
         $summary = [
-            ['label' => 'Total Collection Amount', 'value' => round($totalCollection, 2), 'hint' => '↑ +12.5% vs prev period', 'tone' => 'good'],
-            ['label' => 'Income',                  'value' => round($income, 2),          'hint' => 'Collections received'],
-            ['label' => 'Expense',                 'value' => round($expense, 2),         'hint' => '↓ -5.2% vs prev period', 'tone' => 'bad'],
-            ['label' => 'Due Amount',              'value' => round($dueAmount, 2),        'hint' => 'Pending collections'],
-            ['label' => 'Outstanding Amount',      'value' => round($outstanding, 2),      'hint' => 'Total outstanding'],
+            ['label' => 'Total Collection Amount', 'value' => round($totalCollection, 2), 'hint' => 'Collections in period', 'tone' => 'good'],
+            ['label' => 'Income',                  'value' => round($income, 2),          'hint' => 'Office income received'],
+            ['label' => 'Expense',                 'value' => round($expense, 2),         'hint' => 'Expenses in period', 'tone' => 'bad'],
+            ['label' => 'Due Amount',              'value' => round($dueAmount, 2),        'hint' => 'Pending dues in period'],
+            ['label' => 'Outstanding Amount',      'value' => round($outstanding, 2),      'hint' => 'Total active outstanding'],
             ['label' => 'Total Amount',            'value' => $totalAmount,                'hint' => 'Collection + Income'],
-            ['label' => 'Profit / Loss',           'value' => $profitLoss,                 'hint' => 'Income − Expense +15.8%', 'tone' => $profitLoss < 0 ? 'bad' : 'good'],
+            ['label' => 'Profit / Loss',           'value' => $profitLoss,                 'hint' => 'Income − Expense', 'tone' => $profitLoss < 0 ? 'bad' : 'good'],
         ];
 
         // Detailed collection receipts for the table view matching user screenshot

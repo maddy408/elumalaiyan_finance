@@ -84,29 +84,32 @@ final class ScheduleService
                     continue;
                 }
 
-                // Row exists: only adjust FUTURE, untouched installments.
+                // Row exists: keep COMPLETED installments frozen, but update any
+                // unpaid or PARTIAL installments when EMI / schedule changes.
                 $row = $existing[$n];
-                $touched = Money::gt($row['paid_amount'], 0) || Money::gt($row['fine_paid'], 0)
-                    || in_array($row['status'], ['PARTIAL', 'COMPLETED'], true);
-                if ($touched) {
+                if ($row['status'] === 'COMPLETED') {
                     $skippedPaid++;
                     continue;
                 }
-                // due_date_locked = staff manually corrected this due date (Edit Due);
-                // never let a schedule regenerate silently overwrite that correction.
-                $dueDateLocked = (bool)($row['due_date_locked'] ?? false);
+                // due_date_locked (or any existing payment) preserves the row's due_date;
+                // never let a schedule regenerate silently shift a corrected/partially-paid due date.
+                $dueDateLocked = (bool)($row['due_date_locked'] ?? false)
+                    || Money::gt($row['paid_amount'], 0)
+                    || Money::gt($row['fine_paid'], 0);
                 $newDue = $dueDateLocked ? $row['due_date'] : $due;
+                $newBalance = Money::max(Money::sub($payable, $row['paid_amount']), 0);
                 $changed = $newDue !== $row['due_date']
                     || Money::cmp($row['emi_amount'], $plan['emi_amount']) !== 0
                     || Money::cmp($row['other_charges'], $plan['other_charges']) !== 0
-                    || Money::cmp($row['payable_amount'], $payable) !== 0;
+                    || Money::cmp($row['payable_amount'], $payable) !== 0
+                    || Money::cmp($row['balance_amount'], $newBalance) !== 0;
                 if ($changed) {
                     $db->update('installments', [
                         'due_date'       => $newDue,
                         'emi_amount'     => $plan['emi_amount'],
                         'other_charges'  => $plan['other_charges'],
                         'payable_amount' => $payable,
-                        'balance_amount' => $payable,
+                        'balance_amount' => $newBalance,
                         'updated_at'     => BusinessDate::utcNow(),
                     ], 'id = :id', ['id' => $row['id']]);
                     $updated++;

@@ -6,6 +6,7 @@
 declare(strict_types=1);
 
 use App\Core\App;
+use App\Core\AutoMigrator;
 use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
@@ -29,6 +30,7 @@ $router = new Router();
 require $backendDir . '/routes.php';   // defines routes on $router
 
 try {
+    AutoMigrator::ensureUpToDate($backendDir);
     $router->dispatch($request);
 } catch (HttpException $e) {
     Response::error($e->status, $e->getMessage(), $e->errorCode, $e->meta);

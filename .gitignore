@@ -13,6 +13,7 @@ frontend/.env.*.local
 *.log
 .DS_Store
 Thumbs.db
+backend/storage/.migrated_*
 
 # uploads (organization logo etc.)
 backend/storage/uploads/*

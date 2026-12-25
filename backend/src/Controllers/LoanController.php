@@ -787,6 +787,13 @@ class LoanController
             Response::ok(null, 'Chit already removed');
             return;
         }
+        $outstanding = (float)$db->scalar(
+            'SELECT COALESCE(SUM(balance_amount), 0) FROM installments WHERE loan_id = :l',
+            ['l' => $loan['id']]
+        );
+        if ($loan['status'] === 'active' && $outstanding > 0.009) {
+            throw HttpException::conflict('Cannot delete an active chit with outstanding balance (Rs. ' . number_format($outstanding, 2) . '). Close or settle it first.');
+        }
         $reason = $req->input('reason') ?: 'Chit deleted';
 
         $cancelledCollections = $db->transaction(function ($db) use ($loan, $user, $reason) {

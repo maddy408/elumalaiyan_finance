@@ -119,6 +119,25 @@ $router->post('/api/collections/{id}/cancel',         [$collection, 'cancel']);
 $router->post('/api/collections/{id}/reverse',        [$collection, 'reverse']);
 $router->delete('/api/collections/{id}',              [$collection, 'destroy']);
 
+/* ---- daily register ---- */
+$dailyReg = new \App\Controllers\DailyRegisterController();
+$router->get('/api/daily-register',                   [$dailyReg, 'index']);
+
+/* ---- special customers (nominees & linked customers) ---- */
+$specialCust = new \App\Controllers\SpecialCustomerController();
+$router->get('/api/special-customers',                [$specialCust, 'index']);
+$router->get('/api/special-customers/{id}/linked',    [$specialCust, 'linked']);
+$router->post('/api/special-customers/{id}/link',     [$specialCust, 'link']);
+$router->delete('/api/special-customers/{id}/link/{childId}', [$specialCust, 'unlink']);
+
+/* ---- special collection (bulk collection) ---- */
+$specialCol = new \App\Controllers\SpecialCollectionController();
+$router->get('/api/special-collections/search',       [$specialCol, 'search']);
+$router->get('/api/special-collections/nominee/{id}/basket', [$specialCol, 'nomineeBasket']);
+$router->get('/api/special-collections/batches',      [$specialCol, 'batches']);
+$router->post('/api/special-collections/submit',      [$specialCol, 'submit']);
+$router->post('/api/special-collections/batches/{id}/cancel', [$specialCol, 'cancelBatch']);
+
 
 /* ---- employees / permissions ---- */
 $router->get('/api/employees',                       [$employees, 'index']);

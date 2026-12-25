@@ -5,14 +5,17 @@ import { useAuth } from '../state/AuthContext';
 import { useI18n } from '../state/I18nContext';
 import {
   FiX, FiMenu, FiUser, FiLogOut, FiCheck, FiGrid, FiCreditCard, FiClock,
-  FiUsers, FiFileText, FiActivity, FiBarChart2, FiSettings, FiBell,
+  FiUsers, FiFileText, FiActivity, FiBarChart2, FiSettings, FiBell, FiCalendar, FiLayers, FiUserCheck,
 } from 'react-icons/fi';
 
 const NAV = [
   { to: '/', key: 'nav.dashboard', defaultLabel: 'Dashboard', end: true, perm: 'dashboard.view', icon: FiGrid },
   { to: '/collection', key: 'nav.collection', defaultLabel: 'Collection', perm: 'collection.view', icon: FiCreditCard },
+  { to: '/daily-collection', key: 'nav.daily_collection', defaultLabel: 'Daily Collection', perm: 'collection.view', icon: FiCalendar },
+  { to: '/special-collection', key: 'nav.special_collection', defaultLabel: 'Special Collection', perm: 'collection.view', icon: FiLayers },
   { to: '/pending', key: 'nav.pending', defaultLabel: 'Pending Dues', perm: 'pending.view', icon: FiClock },
   { to: '/customers', key: 'nav.customers', defaultLabel: 'Customers', perm: 'customers.view', icon: FiUsers },
+  { to: '/special-customers', key: 'nav.special_customers', defaultLabel: 'Special Customers', perm: 'customers.view', icon: FiUserCheck },
   { to: '/loans', key: 'nav.chits', defaultLabel: 'Chits / Loans', perm: 'loans.view', icon: FiFileText },
   { to: '/finance', key: 'nav.finance', defaultLabel: 'Expenses & Income', perm: 'expenses.view', icon: FiActivity },
   { to: '/reports', key: 'nav.reports', defaultLabel: 'Reports', perm: 'reports.view', icon: FiBarChart2 },
