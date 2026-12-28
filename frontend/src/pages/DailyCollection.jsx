@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api, money, fmtDate } from '../api/client';
 import { Spinner, ErrorState, EmptyState } from '../components/ui';
+import CollectModal from '../components/CollectModal';
 import { useAuth } from '../state/AuthContext';
+import { useI18n } from '../state/I18nContext';
 import { FiCalendar, FiRefreshCw, FiZap, FiArrowLeft, FiEye } from 'react-icons/fi';
 
 export default function DailyCollection() {
   const { can } = useAuth();
+  const { lang } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [q, setQ] = useState('');
   const [selectedLoan, setSelectedLoan] = useState(null);
+  const [collectTarget, setCollectTarget] = useState(null);
+
+  const openCollect = (loan, dueId = null) => {
+    const targetId = dueId || loan?.next_due?.id || loan?.installments?.[0]?.id;
+    if (!targetId) return;
+    setCollectTarget({ loan, dueIds: [targetId] });
+  };
 
   const load = () => {
     setLoading(true);
@@ -50,14 +59,14 @@ export default function DailyCollection() {
               </div>
             </div>
           </div>
-          {can('collection.create') && (
-            <Link
+          {can('collection.create') && selectedLoan.next_due && (
+            <button
               className="btn sm"
-              to={selectedLoan.next_due ? `/collection/chit/${selectedLoan.id}?due=${selectedLoan.next_due.id}` : `/collection/chit/${selectedLoan.id}`}
+              onClick={() => openCollect(selectedLoan, selectedLoan.next_due.id)}
               style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
             >
               <FiZap size={13} /> Collect Due
-            </Link>
+            </button>
           )}
         </div>
 
@@ -67,7 +76,7 @@ export default function DailyCollection() {
             <button className="btn sm secondary" onClick={load}><FiRefreshCw size={12} /> Refresh</button>
           </div>
           <div className="card-body">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(115px, 1fr))', gap: 10 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 10 }}>
               {insts.map((inst) => {
                 const bg = inst.status === 'COMPLETED'
                   ? '#dcfce7'
@@ -83,29 +92,51 @@ export default function DailyCollection() {
                     : inst.status === 'OVERDUE'
                       ? '#be123c'
                       : '#475569';
+                const canCollectDue = can('collection.create') && Number(inst.balance_amount) > 0;
                 return (
-                  <Link
+                  <div
                     key={inst.id}
-                    to={`/collection/chit/${selectedLoan.id}?due=${inst.id}`}
+                    onClick={() => { if (canCollectDue) openCollect(selectedLoan, inst.id); }}
                     style={{
                       background: bg, color, border: '1px solid rgba(0,0,0,0.08)',
-                      borderRadius: 8, padding: '8px 10px', textDecoration: 'none', display: 'block',
+                      borderRadius: 8, padding: '10px 12px', display: 'flex',
+                      flexDirection: 'column', justifyContent: 'space-between',
+                      cursor: canCollectDue ? 'pointer' : 'default',
+                      minWidth: 0,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 700 }}>
-                      <span>#{inst.installment_no}</span>
-                      <span>{inst.status}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 11, fontWeight: 700, gap: 6 }}>
+                      <span style={{ whiteSpace: 'nowrap' }}>{lang === 'ta' ? `தவணை ${inst.installment_no}` : `Due ${inst.installment_no}`}</span>
+                      <span style={{ whiteSpace: 'nowrap', fontSize: 10 }}>{inst.status}</span>
                     </div>
                     <div style={{ fontSize: 14, fontWeight: 800, marginTop: 4 }}>
                       {Number(inst.paid_amount) > 0 ? money(inst.paid_amount) : money(inst.balance_amount)}
                     </div>
                     <div style={{ fontSize: 10.5, opacity: 0.85, marginTop: 2 }}>{fmtDate(inst.due_date)}</div>
-                  </Link>
+                    {Number(inst.paid_amount) > 0 && inst.last_paid_date && (
+                      <div style={{ fontSize: 10.5, fontWeight: 600, marginTop: 2 }}>
+                        Paid: {fmtDate(inst.last_paid_date)}
+                      </div>
+                    )}
+                    {inst.bill_no && (
+                      <div style={{ fontSize: 10.5, fontWeight: 700, marginTop: 2 }}>
+                        Bill: {inst.bill_no}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>
           </div>
         </div>
+        {collectTarget && (
+          <CollectModal
+            selectedIds={collectTarget.dueIds}
+            loan={collectTarget.loan}
+            onClose={() => setCollectTarget(null)}
+            onDone={() => { setCollectTarget(null); load(); }}
+          />
+        )}
       </>
     );
   }
@@ -173,18 +204,9 @@ export default function DailyCollection() {
                     <td className="right nowrap" style={{ color: '#10b981', fontWeight: 700 }}>{money(l.total_paid)}</td>
                     <td className="right nowrap" style={{ color: '#e11d48', fontWeight: 700 }}>{money(l.outstanding)}</td>
                     <td className="right nowrap" onClick={(e) => e.stopPropagation()}>
-                      <button className="btn sm secondary" onClick={() => setSelectedLoan(l)} style={{ marginRight: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <FiEye size={12} /> Register
+                      <button className="btn sm" onClick={() => setSelectedLoan(l)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <FiZap size={12} /> Collect
                       </button>
-                      {can('collection.create') && (
-                        <Link
-                          className="btn sm"
-                          to={l.next_due ? `/collection/chit/${l.id}?due=${l.next_due.id}` : `/collection/chit/${l.id}`}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                        >
-                          <FiZap size={11} /> Collect
-                        </Link>
-                      )}
                     </td>
                   </tr>
                 ))}
@@ -192,6 +214,14 @@ export default function DailyCollection() {
             </table>
           </div>
         </div>
+      )}
+      {collectTarget && (
+        <CollectModal
+          selectedIds={collectTarget.dueIds}
+          loan={collectTarget.loan}
+          onClose={() => setCollectTarget(null)}
+          onDone={() => { setCollectTarget(null); load(); }}
+        />
       )}
     </>
   );

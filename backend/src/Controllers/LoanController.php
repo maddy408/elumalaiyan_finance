@@ -434,6 +434,9 @@ class LoanController
             'status'         => 'nullable|in:PENDING,PARTIAL,COMPLETED,OVERDUE',
         ])->validated();
         $row = ScheduleService::addCustomInstallment((int)$loan['id'], $in);
+        if (($loan['status'] ?? '') === 'completed' && ($row['status'] ?? 'PENDING') !== 'COMPLETED') {
+            Database::conn()->prepare("UPDATE loans SET status = 'active' WHERE id = :id")->execute(['id' => (int)$loan['id']]);
+        }
         Audit::log('loan.custom_schedule_add', 'loans', 'installment', $row['id'], null, $in, null,
             ['id' => $user['id'], 'role_code' => $user['role_code']]);
         Response::created($row, 'Custom installment added');

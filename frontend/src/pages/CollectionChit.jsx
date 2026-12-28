@@ -314,7 +314,7 @@ export default function CollectionChit() {
                 </thead>
                 <tbody>
                   {loan.installments.map((i) => {
-                    const payable = i.status !== 'COMPLETED' && loan.status === 'active';
+                    const payable = i.status !== 'COMPLETED' && (loan.status === 'active' || loan.status === 'completed');
                     return (
                       <tr key={i.id}>
                         <td data-label="" style={{ width: 30 }}>

@@ -138,7 +138,14 @@ export default function MonthlyCollection() {
     }
   };
 
+  const monthlyCustomerIds = new Set(
+    chits
+      .filter((ch) => String(ch.frequency || '').toLowerCase() === 'monthly')
+      .map((ch) => ch.customer_id)
+  );
+
   const filteredCustomers = customers.filter((c) => {
+    if (!monthlyCustomerIds.has(c.id)) return false;
     const s = custSearch.trim().toLowerCase();
     if (!s) return true;
     return (c.name || '').toLowerCase().includes(s)

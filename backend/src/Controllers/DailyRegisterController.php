@@ -39,15 +39,20 @@ class DailyRegisterController
 
         foreach ($loans as &$l) {
             $l['installments'] = $db->fetchAll(
-                "SELECT id, installment_no, due_date, payable_amount, paid_amount, balance_amount, status, last_paid_date
-                 FROM installments
-                 WHERE loan_id = :lid
-                 ORDER BY installment_no ASC",
+                "SELECT i.id, i.installment_no, i.due_date, i.payable_amount, i.paid_amount, i.balance_amount, i.status, i.last_paid_date,
+                        (SELECT COALESCE(NULLIF(c.bill_no, ''), c.receipt_no)
+                         FROM collection_allocations ca
+                         JOIN collections c ON c.id = ca.collection_id
+                         WHERE ca.installment_id = i.id
+                         ORDER BY c.id DESC LIMIT 1) AS bill_no
+                 FROM installments i
+                 WHERE i.loan_id = :lid
+                 ORDER BY i.installment_no ASC",
                 ['lid' => $l['id']]
             );
             $l['next_due'] = null;
             foreach ($l['installments'] as $inst) {
-                if ((float)$inst['balance_amount'] > 0) {
+                if ((float) $inst['balance_amount'] > 0) {
                     $l['next_due'] = $inst;
                     break;
                 }

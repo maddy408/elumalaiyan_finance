@@ -77,7 +77,7 @@ export default function Loans() {
         account_type: 'chit',
         principal_amount: Number(form.principal_amount),
         installment_amount: Number(form.installment_amount),
-        tenure: Number(form.tenure),
+        tenure: form.due_date_mode === 'custom' ? Math.max(1, customRows.length) : Number(form.tenure),
         frequency: form.frequency,
         start_date: form.start_date,
         schedule_type: form.schedule_type,
@@ -322,10 +322,12 @@ export default function Loans() {
                   </Field>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <Field label="Tenure *" error={formErrors.tenure}>
-                    <input type="number" min="1" step="1" value={form.tenure} onChange={(e) => setF('tenure', e.target.value)} required placeholder="Installments count" />
-                  </Field>
+                <div style={{ display: 'grid', gridTemplateColumns: form.due_date_mode === 'custom' ? '1fr' : '1fr 1fr', gap: 10 }}>
+                  {form.due_date_mode !== 'custom' && (
+                    <Field label="Tenure *" error={formErrors.tenure}>
+                      <input type="number" min="1" step="1" value={form.tenure} onChange={(e) => setF('tenure', e.target.value)} required placeholder="Installments count" />
+                    </Field>
+                  )}
 
                   <Field label="Frequency">
                     <select value={form.frequency} onChange={(e) => setFrequency(e.target.value)}>

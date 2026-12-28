@@ -19,9 +19,11 @@ class Request
 
         $uri  = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
         // Strip the folder the API lives in so routes are declared as /api/...
-        $script = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
-        if ($script !== '/' && $script !== '' && str_starts_with($uri, $script)) {
-            $uri = substr($uri, strlen($script));
+        if (PHP_SAPI !== 'cli-server') {
+            $script = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+            if ($script !== '/' && $script !== '' && str_starts_with($uri, $script)) {
+                $uri = substr($uri, strlen($script));
+            }
         }
         $uri = '/' . ltrim($uri, '/');
         // Also tolerate a trailing "/index.php".

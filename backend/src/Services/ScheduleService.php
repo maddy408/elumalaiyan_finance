@@ -202,9 +202,6 @@ final class ScheduleService
         if (!$row) {
             throw \App\Core\HttpException::notFound('Installment not found');
         }
-        if ($db->scalar('SELECT 1 FROM collection_allocations WHERE installment_id = :i', ['i' => $instId])) {
-            throw \App\Core\HttpException::conflict('This installment already has a real collection recorded against it - edit it from Collection History instead.');
-        }
 
         $installmentNo = (int) $row['installment_no'];
         if (array_key_exists('installment_no', $in) && $in['installment_no'] !== null) {
@@ -221,8 +218,20 @@ final class ScheduleService
         $paid    = array_key_exists('paid_amount', $in) && $in['paid_amount'] !== null ? Money::of($in['paid_amount']) : Money::of($row['paid_amount']);
         $dueDate = $in['due_date'] ?? $row['due_date'];
         $balance = Money::max(Money::sub($payable, $paid), 0);
-        // Always derived - see addCustomInstallment() above.
-        $status = CollectionService::deriveStatus($balance, $paid, $dueDate);
+        $status = !empty($in['status']) ? $in['status'] : CollectionService::deriveStatus($balance, $paid, $dueDate);
+
+        if ($status === 'PENDING' || Money::lte($paid, 0)) {
+            $colIds = $db->fetchAll('SELECT DISTINCT collection_id FROM collection_allocations WHERE installment_id = :i', ['i' => $instId]);
+            if ($colIds) {
+                $db->run('DELETE FROM collection_allocations WHERE installment_id = :i', ['i' => $instId]);
+                foreach ($colIds as $c) {
+                    $cid = (int) $c['collection_id'];
+                    if (!$db->scalar('SELECT 1 FROM collection_allocations WHERE collection_id = :c', ['c' => $cid])) {
+                        $db->run('DELETE FROM collections WHERE id = :c', ['c' => $cid]);
+                    }
+                }
+            }
+        }
 
         $db->update('installments', [
             'installment_no' => $installmentNo,

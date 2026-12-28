@@ -161,7 +161,7 @@ export default function CustomScheduleModal({ loan, onClose, onDone, localOnly =
             onChange={(e) => set('paid_date', e.target.value)} />
         </Field>
         <Field label="Status">
-          <select value={selectedStatus} onChange={(e) => handleStatusChange(e.target.value)} disabled={hasPayment}>
+          <select value={selectedStatus} onChange={(e) => handleStatusChange(e.target.value)}>
             <option value="PENDING">PENDING</option>
             <option value="PARTIAL">PARTIAL</option>
             <option value="COMPLETED">COMPLETED</option>
