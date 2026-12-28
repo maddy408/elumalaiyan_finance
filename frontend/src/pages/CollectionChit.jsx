@@ -256,7 +256,7 @@ export default function CollectionChit() {
               <>
                 <div className="section-title" style={{ margin: '2px 0 6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><FiDollarSign size={13} /> Distribution</span>
-                  {loan.status === 'active' && can('distributions.create') && (
+                  {(loan.status === 'active' || (loan.due_date_mode === 'custom' && !CLOSED_LIKE.includes(loan.status))) && can('distributions.create') && (
                     <button className="btn sm" style={{ padding: '3px 10px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 5 }}
                       onClick={() => { setDistEditId(null); setDistribute(true); }}>
                       <FiDollarSign size={12} /> {d.status === 'not_distributed' ? 'Disburse Chit' : 'Disburse / Edit'}
@@ -286,7 +286,7 @@ export default function CollectionChit() {
             <div className="card-head">
               <h2 style={{ display: 'flex', alignItems: 'center', gap: 6 }}><FiCalendar size={15} /> Installment Schedule &amp; Collect</h2>
               <div style={{ display: 'flex', gap: 8 }}>
-                {loan.due_date_mode === 'custom' && loan.status === 'active' && (can('loans.create') || can('loans.edit')) && (
+                {loan.due_date_mode === 'custom' && !CLOSED_LIKE.includes(loan.status) && (can('loans.create') || can('loans.edit')) && (
                   <button className="btn sm secondary" onClick={() => setCustomSchedule(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                     <FiPlusCircle size={12} /> Add Custom Schedule
                   </button>

@@ -2698,3 +2698,24 @@ body.drawer-open { overflow: hidden; }
   gap: 8px 10px;
 }
 
+
+/* Navbar horizontal scroll on narrow desktop */
+.nav-tabs-row { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
+.nav-tabs-row::-webkit-scrollbar { display: none; }
+.nav-tab { flex-shrink: 0; white-space: nowrap; }
+
+/* Compact navbar so all 12 items fit without overflow */
+.nav-tabs-row { gap: 2px !important; }
+.nav-tab { font-size: 11px !important; padding: 5px 7px !important; gap: 4px !important; }
+.nav-tab svg { width: 12px; height: 12px; }
+
+/* Extra compact navbar + fix checkbox inside .field */
+.nav-tabs-row { gap: 1px !important; }
+.nav-tab { font-size: 10.5px !important; padding: 4px 6px !important; gap: 3px !important; }
+.field input[type="checkbox"] { width: 16px !important; height: 16px !important; min-height: 16px !important; padding: 0 !important; flex-shrink: 0; }
+
+/* Tighter navbar brand + tabs so Dashboard and Settings never clip or collide */
+.top-navbar-inner { gap: 8px !important; padding: 0 12px !important; }
+.navbar-brand-title { font-size: 13px !important; }
+.navbar-brand-sub { font-size: 9.5px !important; }
+.nav-tab { font-size: 10px !important; padding: 4px 5px !important; gap: 3px !important; }

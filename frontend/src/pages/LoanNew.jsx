@@ -42,7 +42,17 @@ export default function LoanNew() {
     api.get('/api/loans/next-code').then((r) => setNextCode(r.data.next_code)).catch(() => { });
   }, []);
 
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const set = (k, v) => setForm((f) => {
+    const next = { ...f, [k]: v };
+    if ((k === 'principal_amount' || k === 'installment_amount' || k === 'due_date_mode') && next.due_date_mode === 'auto') {
+      const p = Number(next.principal_amount);
+      const inst = Number(next.installment_amount);
+      if (p > 0 && inst > 0) {
+        next.tenure = String(Math.ceil(p / inst));
+      }
+    }
+    return next;
+  });
 
   // Address/location is NOT chosen here — a chit inherits the customer's own address text.
   const selectedCustomer = customers.find((c) => String(c.id) === String(form.customer_id));

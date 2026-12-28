@@ -18,6 +18,8 @@ export default function SpecialCustomers() {
   const [addModal, setAddModal] = useState(null); // parent customer object
   const [allCustomers, setAllCustomers] = useState([]);
   const [selectedChildId, setSelectedChildId] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [newCust, setNewCust] = useState({ name: '', mobile: '', location: '', address_line1: '' });
   const [busy, setBusy] = useState(false);
 
   const load = () => {
@@ -86,6 +88,22 @@ export default function SpecialCustomers() {
     }
   };
 
+  const submitCreate = async () => {
+    if (!newCust.name.trim()) return toast.error('Customer name is required');
+    setBusy(true);
+    try {
+      await api.post('/api/customers', newCust);
+      toast.success('Special customer created');
+      setCreateOpen(false);
+      setNewCust({ name: '', mobile: '', location: '', address_line1: '' });
+      load();
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const customers = data?.customers || [];
 
   return (
@@ -94,9 +112,16 @@ export default function SpecialCustomers() {
         <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <FiUsers /> Customers &amp; Nominees Directory
         </h1>
-        <button className="btn sm secondary" onClick={load} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-          <FiRefreshCw size={13} /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {can('customers.create') && (
+            <button className="btn sm" onClick={() => setCreateOpen(true)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <FiUserPlus size={13} /> Create Special Customer
+            </button>
+          )}
+          <button className="btn sm secondary" onClick={load} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <FiRefreshCw size={13} /> Refresh
+          </button>
+        </div>
       </div>
 
       <div className="stat-grid" style={{ marginBottom: 18 }}>
@@ -252,6 +277,31 @@ export default function SpecialCustomers() {
                 </option>
               ))}
             </select>
+          </Field>
+        </Modal>
+      )}
+      {createOpen && (
+        <Modal
+          title="Create Special Customer / Group Head"
+          onClose={() => setCreateOpen(false)}
+          footer={
+            <>
+              <button className="btn secondary" onClick={() => setCreateOpen(false)} disabled={busy}>Cancel</button>
+              <button className="btn" onClick={submitCreate} disabled={busy}>{busy ? 'Creating…' : 'Create'}</button>
+            </>
+          }
+        >
+          <Field label="Full Name *">
+            <input value={newCust.name} onChange={(e) => setNewCust({ ...newCust, name: e.target.value })} placeholder="Customer / Group Head Name" />
+          </Field>
+          <Field label="Mobile Number">
+            <input value={newCust.mobile} onChange={(e) => setNewCust({ ...newCust, mobile: e.target.value })} placeholder="10-digit mobile" />
+          </Field>
+          <Field label="Location">
+            <input value={newCust.location} onChange={(e) => setNewCust({ ...newCust, location: e.target.value })} placeholder="Area / City" />
+          </Field>
+          <Field label="Address">
+            <input value={newCust.address_line1} onChange={(e) => setNewCust({ ...newCust, address_line1: e.target.value })} placeholder="Street / Door no" />
           </Field>
         </Modal>
       )}

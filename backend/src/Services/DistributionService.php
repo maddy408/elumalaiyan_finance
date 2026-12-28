@@ -125,7 +125,7 @@ final class DistributionService
                 'updated_at'       => BusinessDate::utcNow(),
             ]);
 
-            self::syncLoanEmi($loanId);
+            self::syncLoanEmi($loanId, !empty($in['apply_to_partial']), !empty($in['apply_to_overdue']));
 
             Audit::log('distribution.create', 'distributions', 'distribution', $id, null,
                 ['loan_id' => $loanId, 'amount' => $amount, 'account_id' => (int)$account['id'], 'new_emi_amount' => $newEmi],
@@ -178,7 +178,7 @@ final class DistributionService
             // so editing 4000 -> 5000 replaces the old effect, it never adds to it.
             $db->update('distributions', $fields, 'id = :id', ['id' => $id]);
 
-            self::syncLoanEmi((int)$row['loan_id']);
+            self::syncLoanEmi((int)$row['loan_id'], !empty($in['apply_to_partial']), !empty($in['apply_to_overdue']));
 
             Audit::log('distribution.update', 'distributions', 'distribution', $id,
                 ['amount' => $row['amount'], 'account_id' => (int)$row['account_id'], 'new_emi_amount' => $row['new_emi_amount']],
@@ -212,7 +212,7 @@ final class DistributionService
                 'updated_at'    => BusinessDate::utcNow(),
             ], 'id = :id', ['id' => $id]);
 
-            self::syncLoanEmi((int)$row['loan_id']);
+            self::syncLoanEmi((int)$row['loan_id'], !empty($in['apply_to_partial']), !empty($in['apply_to_overdue']));
 
             Audit::log('distribution.cancel', 'distributions', 'distribution', $id,
                 ['status' => 'active', 'amount' => $row['amount']], ['status' => 'cancelled'],
@@ -246,7 +246,7 @@ final class DistributionService
             ], 'id = :id', ['id' => $id]);
 
             if ($wasActive) {
-                self::syncLoanEmi((int)$row['loan_id']);
+                self::syncLoanEmi((int)$row['loan_id'], !empty($in['apply_to_partial']), !empty($in['apply_to_overdue']));
             }
 
             Audit::log('distribution.delete', 'distributions', 'distribution', $id,
@@ -264,7 +264,7 @@ final class DistributionService
      * new_emi_amount (ordered by date, then id); otherwise the frozen initial EMI.
      * Future, untouched installments are regenerated; paid/partial rows are frozen.
      */
-    private static function syncLoanEmi(int $loanId): void
+    private static function syncLoanEmi(int $loanId, bool $includePartial = false, bool $includeOverdue = false): void
     {
         $db = Database::instance();
         $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id', ['id' => $loanId]);
@@ -286,8 +286,8 @@ final class DistributionService
                 'emi_amount'         => $target,
                 'updated_at'         => BusinessDate::utcNow(),
             ], 'id = :id', ['id' => $loanId]);
-            ScheduleService::generate($loanId);
         }
+        ScheduleService::generate($loanId, $includePartial, $includeOverdue);
     }
 
     private static function assertAmount($v): string

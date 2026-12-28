@@ -145,7 +145,7 @@ export default function SpecialCollection() {
         </h1>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card" style={{ marginBottom: 16, overflow: 'visible', position: 'relative', zIndex: 20 }}>
         <div className="card-head">
           <h2>Special Collection Management</h2>
         </div>

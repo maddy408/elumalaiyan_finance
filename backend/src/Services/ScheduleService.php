@@ -21,7 +21,7 @@ final class ScheduleService
      *
      * @return array{created:int,updated:int,skipped_paid:int,installments:array}
      */
-    public static function generate(int $loanId): array
+    public static function generate(int $loanId, bool $includePartial = false, bool $includeOverdue = false): array
     {
         $db = Database::instance();
         $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id', ['id' => $loanId]);
@@ -56,7 +56,7 @@ final class ScheduleService
         $created = 0; $updated = 0; $skippedPaid = 0;
 
         $db->transaction(function ($db) use (
-            $loanId, $tenure, $breakdown, $dueDates, $existing, &$created, &$updated, &$skippedPaid
+            $loanId, $tenure, $breakdown, $dueDates, $existing, $includePartial, $includeOverdue, &$created, &$updated, &$skippedPaid
         ) {
             for ($n = 1; $n <= $tenure; $n++) {
                 $plan = $breakdown['per_installment'][$n - 1];
@@ -88,6 +88,14 @@ final class ScheduleService
                 // unpaid or PARTIAL installments when EMI / schedule changes.
                 $row = $existing[$n];
                 if ($row['status'] === 'COMPLETED') {
+                    $skippedPaid++;
+                    continue;
+                }
+                if (!$includePartial && ($row['status'] === 'PARTIAL' || Money::gt($row['paid_amount'], 0))) {
+                    $skippedPaid++;
+                    continue;
+                }
+                if (!$includeOverdue && $row['status'] === 'OVERDUE') {
                     $skippedPaid++;
                     continue;
                 }
@@ -149,9 +157,6 @@ final class ScheduleService
         }
         $payable = Money::of($in['payable_amount']);
         $paid    = Money::of($in['paid_amount'] ?? 0);
-        if (Money::gt($paid, $payable)) {
-            throw \App\Core\HttpException::validation(['paid_amount' => ['Amount paid cannot exceed the amount due.']]);
-        }
         $balance = Money::max(Money::sub($payable, $paid), 0);
         // Status is ALWAYS derived server-side from amount due/paid/due date -
         // never trusts a client-supplied value, so a contradictory state
@@ -214,9 +219,6 @@ final class ScheduleService
 
         $payable = array_key_exists('payable_amount', $in) && $in['payable_amount'] !== null ? Money::of($in['payable_amount']) : Money::of($row['payable_amount']);
         $paid    = array_key_exists('paid_amount', $in) && $in['paid_amount'] !== null ? Money::of($in['paid_amount']) : Money::of($row['paid_amount']);
-        if (Money::gt($paid, $payable)) {
-            throw \App\Core\HttpException::validation(['paid_amount' => ['Amount paid cannot exceed the amount due.']]);
-        }
         $dueDate = $in['due_date'] ?? $row['due_date'];
         $balance = Money::max(Money::sub($payable, $paid), 0);
         // Always derived - see addCustomInstallment() above.

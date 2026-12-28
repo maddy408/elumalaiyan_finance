@@ -43,7 +43,17 @@ export default function Loans() {
     }
   }, [can]);
 
-  const setF = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const setF = (k, v) => setForm((f) => {
+    const next = { ...f, [k]: v };
+    if ((k === 'principal_amount' || k === 'installment_amount' || k === 'due_date_mode') && next.due_date_mode === 'auto') {
+      const p = Number(next.principal_amount);
+      const inst = Number(next.installment_amount);
+      if (p > 0 && inst > 0) {
+        next.tenure = String(Math.ceil(p / inst));
+      }
+    }
+    return next;
+  });
   const selectedCustomer = customers.find((c) => String(c.id) === String(form.customer_id));
 
   const SCHEDULE_FOR_FREQ = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY_DAILY' };

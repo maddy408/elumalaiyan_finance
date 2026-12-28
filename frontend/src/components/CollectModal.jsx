@@ -47,6 +47,7 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
   const [billNo, setBillNo] = useState('');
   const [remarks, setRemarks] = useState('');
   const [confirming, setConfirming] = useState(false);
+  const [extraTarget, setExtraTarget] = useState('prev'); // 'prev' | 'next'
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState({});
   const [history, setHistory] = useState({});   // installment_id -> payments[]
@@ -85,8 +86,20 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
   const submit = async () => {
     setBusy(true); setErrors({});
     try {
+      const minNo = selectedDues.length ? Math.min(...selectedDues.map((d) => Number(d.installment_no))) : 0;
+      const prevPending = (loan?.installments || [])
+        .filter((i) => !idSet.has(i.id) && Number(i.balance_amount) > 0 && Number(i.installment_no) < minNo)
+        .sort((a, b) => a.installment_no - b.installment_no);
+      const enteredAmt = isSplit
+        ? (Number(cashAmount || 0) + Number(upiAmount || 0))
+        : (paid === '' ? installmentTotal : Number(paid || 0));
+      const hasExtra = enteredAmt > installmentTotal + 0.009;
+      const targetIds = (hasExtra && prevPending.length > 0 && extraTarget === 'prev')
+        ? [...prevPending.map((d) => d.id), ...selected]
+        : [...selected];
+
       const res = await api.post('/api/collections', {
-        installment_ids: [...selected],
+        installment_ids: targetIds,
         collection_date: collectionDate,
         amount: paidNum,
         fine_amount: fineNum,
@@ -136,6 +149,16 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
 
   // ---------- Step 2: confirmation ----------
   if (confirming) {
+    const minNo = selectedDues.length ? Math.min(...selectedDues.map((d) => Number(d.installment_no))) : 0;
+    const prevPending = (loan?.installments || [])
+      .filter((i) => !idSet.has(i.id) && Number(i.balance_amount) > 0 && Number(i.installment_no) < minNo)
+      .sort((a, b) => a.installment_no - b.installment_no);
+    const enteredAmt = isSplit
+      ? (Number(cashAmount || 0) + Number(upiAmount || 0))
+      : (paid === '' ? installmentTotal : Number(paid || 0));
+    const extraAmt = Math.max(0, enteredAmt - installmentTotal);
+    const prevTotal = prevPending.reduce((s, d) => s + Number(d.balance_amount || 0), 0);
+
     return (
       <Modal title="Confirm Collection" size="sm" onClose={() => setConfirming(false)}
         footer={<>
@@ -143,6 +166,32 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
           <button type="submit" form="confirm-collect-form" className="btn" disabled={busy}>{busy ? 'Posting…' : `Confirm ${money(grandTotal)}`}</button>
         </>}>
         <form id="confirm-collect-form" onSubmit={(e) => { e.preventDefault(); if (!busy) submit(); }}>
+          {extraAmt > 0.009 && (
+            <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 8, padding: '10px 12px', marginBottom: 12, fontSize: 12.5 }}>
+              <div style={{ fontWeight: 700, color: '#92400e', marginBottom: 6 }}>
+                Extra {money(extraAmt)} entered above selected due!
+              </div>
+              {prevPending.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ color: '#78350f' }}>
+                    Previous due(s) ({prevPending.map((d) => `#${d.installment_no}`).join(', ')}) have <b>{money(prevTotal)}</b> pending. Where should the extra amount be added?
+                  </div>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontWeight: 600 }}>
+                    <input type="radio" name="extraTarget" checked={extraTarget === 'prev'} onChange={() => setExtraTarget('prev')} />
+                    Add to Previous Pending Due ({prevPending.map((d) => `#${d.installment_no}`).join(', ')})
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontWeight: 600 }}>
+                    <input type="radio" name="extraTarget" checked={extraTarget === 'next'} onChange={() => setExtraTarget('next')} />
+                    Add to Next Due(s)
+                  </label>
+                </div>
+              ) : (
+                <div style={{ color: '#78350f' }}>
+                  No previous pending dues. Extra amount will be adjusted into the <b>Next Due(s)</b>.
+                </div>
+              )}
+            </div>
+          )}
           <dl className="kv" style={{ gridTemplateColumns: '150px 1fr', rowGap: 8 }}>
             <dt>Customer</dt><dd style={{ fontWeight: 700 }}>{loan?.customer?.name || loan?.customer_name || '—'}</dd>
             <dt>Chit</dt><dd>{loan?.code}</dd>

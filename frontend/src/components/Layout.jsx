@@ -10,16 +10,15 @@ import {
 
 const NAV = [
   { to: '/', key: 'nav.dashboard', defaultLabel: 'Dashboard', end: true, perm: 'dashboard.view', icon: FiGrid },
-  { to: '/collection', key: 'nav.collection', defaultLabel: 'Collection', perm: 'collection.view', icon: FiCreditCard },
-  { to: '/daily-collection', key: 'nav.daily_collection', defaultLabel: 'Daily Collection', perm: 'collection.view', icon: FiCalendar },
-  { to: '/special-collection', key: 'nav.special_collection', defaultLabel: 'Special Collection', perm: 'collection.view', icon: FiLayers },
-  { to: '/pending', key: 'nav.pending', defaultLabel: 'Pending Dues', perm: 'pending.view', icon: FiClock },
+  { to: '/daily-collection', key: 'nav.daily_collection', defaultLabel: 'Daily', perm: 'collection.view', icon: FiCalendar },
+  { to: '/weekly-collection', key: 'nav.weekly_collection', defaultLabel: 'Weekly', perm: 'collection.view', icon: FiCreditCard },
+  { to: '/monthly-collection', key: 'nav.monthly_collection', defaultLabel: 'Monthly', perm: 'collection.view', icon: FiCreditCard },
+  { to: '/pending', key: 'nav.pending', defaultLabel: 'Pending', perm: 'pending.view', icon: FiClock },
   { to: '/customers', key: 'nav.customers', defaultLabel: 'Customers', perm: 'customers.view', icon: FiUsers },
-  { to: '/special-customers', key: 'nav.special_customers', defaultLabel: 'Special Customers', perm: 'customers.view', icon: FiUserCheck },
-  { to: '/loans', key: 'nav.chits', defaultLabel: 'Chits / Loans', perm: 'loans.view', icon: FiFileText },
-  { to: '/finance', key: 'nav.finance', defaultLabel: 'Expenses & Income', perm: 'expenses.view', icon: FiActivity },
+  { to: '/loans', key: 'nav.chits', defaultLabel: 'Chits', perm: 'loans.view', icon: FiFileText },
+  { to: '/finance', key: 'nav.finance', defaultLabel: 'Finance', perm: 'expenses.view', icon: FiActivity },
   { to: '/reports', key: 'nav.reports', defaultLabel: 'Reports', perm: 'reports.view', icon: FiBarChart2 },
-  { to: '/settings', key: 'nav.settings', defaultLabel: 'Settings', perm: 'settings.view', icon: FiSettings },
+  { to: '/settings', key: 'nav.settings', defaultLabel: 'Settings', perm: 'settings.view', icon: FiSettings, iconOnly: true },
 ];
 
 const LANGS = [
@@ -69,9 +68,10 @@ export default function Layout() {
               const Icon = n.icon;
               return (
                 <NavLink key={n.to} to={n.to} end={n.end}
+                  title={n.iconOnly ? t(n.key, n.defaultLabel) : undefined}
                   className={({ isActive }) => (isActive ? 'active' : '')}>
                   {Icon && <Icon size={14} />}
-                  {t(n.key, n.defaultLabel)}
+                  {!n.iconOnly && t(n.key, n.defaultLabel)}
                 </NavLink>
               );
             })}
@@ -79,9 +79,6 @@ export default function Layout() {
 
           <div className="user-tools">
             <LangSwitcher lang={lang} setLang={setLang} open={langOpen} setOpen={setLangOpen} />
-            <Link to="/profile" className="header-avatar" title={user?.name} onClick={closeDrawer}>
-              {(user?.name || 'U').charAt(0).toUpperCase()}
-            </Link>
             <button className="btn-icon logout-icon-btn" onClick={doLogout} title={t('nav.logout', 'Logout')} aria-label={t('nav.logout', 'Logout')}>
               <IconLogout />
             </button>
@@ -129,7 +126,7 @@ export default function Layout() {
 function LangSwitcher({ lang, setLang, open, setOpen }) {
   const current = LANGS.find((l) => l.code === lang) || LANGS[0];
   return (
-    <div className="lang-switcher" onMouseLeave={() => setOpen(false)}>
+    <div className="lang-switcher">
       <button className="lang-switcher-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="listbox" aria-expanded={open}>
         <span>{current.flag}</span>
         <span className="lang-switcher-label">{current.label}</span>

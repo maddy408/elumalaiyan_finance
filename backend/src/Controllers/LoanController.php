@@ -239,6 +239,11 @@ class LoanController
         ])->validated();
         $in['schedule_type'] = self::syncScheduleType($in['frequency'], $in['schedule_type']);
         $dueDateMode = $in['due_date_mode'] ?? 'auto';
+        if ((float)$in['installment_amount'] > (float)$in['principal_amount']) {
+            throw HttpException::validation([
+                'installment_amount' => ['Installment amount cannot exceed chit amount.'],
+            ]);
+        }
 
         $customer = $db->fetch('SELECT * FROM customers WHERE id = :id AND deleted_at IS NULL', ['id' => $in['customer_id']]);
         if (!$customer) {

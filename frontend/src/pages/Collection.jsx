@@ -6,17 +6,20 @@ import { useAuth } from '../state/AuthContext';
 import { useToast } from '../state/ToastContext';
 import { FiX, FiFileText, FiPhone, FiArrowRight } from 'react-icons/fi';
 
-export default function Collection() {
+export default function Collection({ defaultSchedule = '', pageTitle = 'Collection Workload' }) {
   const nav = useNavigate();
   const toast = useToast();
-  const list = useList('/api/collection/workload', { initialPerPage: 25 });
+  const list = useList('/api/collection/workload', {
+    initialPerPage: 25,
+    filters: defaultSchedule ? { schedule_type: defaultSchedule } : {},
+  });
 
   const loans = list.extra?.loans || [];
 
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title">Collection Workload</h1>
+        <h1 className="page-title">{pageTitle}</h1>
       </div>
 
       <div className="toolbar">

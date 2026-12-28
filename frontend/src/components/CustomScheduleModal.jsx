@@ -103,10 +103,6 @@ export default function CustomScheduleModal({ loan, onClose, onDone, localOnly =
     setErrors({});
     if (!form.due_date) { setErrors({ due_date: 'Required' }); return; }
     if (!form.payable_amount) { setErrors({ payable_amount: 'Required' }); return; }
-    if (Number(form.paid_amount) > Number(form.payable_amount)) {
-      setErrors({ paid_amount: 'Amount paid cannot exceed the amount due' });
-      return;
-    }
     const payload = {
       installment_no: Number(form.installment_no),
       due_date: form.due_date,

@@ -90,6 +90,11 @@ final class CollectionService
             }
 
             $collectionDate = $payload['collection_date'];
+            if (!empty($loan['start_date']) && $collectionDate < $loan['start_date']) {
+                throw HttpException::validation([
+                    'collection_date' => ["Collection date cannot be before the chit start date ({$loan['start_date']})."],
+                ]);
+            }
             $amount = Money::of($payload['amount'] ?? 0);          // actual paid, verbatim
             $modeId = (int)$payload['payment_mode_id'];
 

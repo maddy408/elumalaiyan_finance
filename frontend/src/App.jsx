@@ -7,8 +7,7 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Collection from './pages/Collection';
 import DailyCollection from './pages/DailyCollection';
-import SpecialCollection from './pages/SpecialCollection';
-import SpecialCustomers from './pages/SpecialCustomers';
+import MonthlyCollection from './pages/MonthlyCollection';
 import CollectionChit from './pages/CollectionChit';
 import Pending from './pages/Pending';
 import Customers from './pages/Customers';
@@ -47,8 +46,8 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="collection" element={<RequirePerm perm="collection.view"><Collection /></RequirePerm>} />
         <Route path="daily-collection" element={<RequirePerm perm="collection.view"><DailyCollection /></RequirePerm>} />
-        <Route path="special-collection" element={<RequirePerm perm="collection.view"><SpecialCollection /></RequirePerm>} />
-        <Route path="special-customers" element={<RequirePerm perm="customers.view"><SpecialCustomers /></RequirePerm>} />
+        <Route path="weekly-collection" element={<RequirePerm perm="collection.view"><Collection key="weekly" defaultSchedule="WEEKLY" pageTitle="Weekly Collection" /></RequirePerm>} />
+        <Route path="monthly-collection" element={<RequirePerm perm="collection.view"><MonthlyCollection /></RequirePerm>} />
         <Route path="collection/chit/:id" element={<RequirePerm perm="collection.view"><CollectionChit /></RequirePerm>} />
         <Route path="pending" element={<RequirePerm perm="pending.view"><Pending /></RequirePerm>} />
         <Route path="customers" element={<RequirePerm perm="customers.view"><Customers /></RequirePerm>} />
