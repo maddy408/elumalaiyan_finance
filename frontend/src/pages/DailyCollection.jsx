@@ -3,12 +3,11 @@ import { api, money, fmtDate } from '../api/client';
 import { Spinner, ErrorState, EmptyState, Modal, Field, Confirm } from '../components/ui';
 import CollectionEditModal from '../components/CollectionEditModal';
 import { useAuth } from '../state/AuthContext';
-import { useI18n } from '../state/I18nContext';
+import { useI18n, TOWNS } from '../state/I18nContext';
 import { useToast } from '../state/ToastContext';
 import { FiCalendar, FiCreditCard, FiRefreshCw, FiZap, FiArrowLeft, FiEdit2, FiTrash2, FiChevronDown, FiX } from 'react-icons/fi';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const TOWNS = ['Chinthamani', 'Puliyangudi'];
 const toPaise = (v) => Math.round((Number(v) || 0) * 100);
 const fromPaise = (p) => Number((p / 100).toFixed(2));
 
@@ -32,13 +31,15 @@ const BACK_LABEL = {
 
 export default function DailyCollection({ frequency = 'daily', initialLoanId = null, embedded = false }) {
   const { can, meta } = useAuth();
-  const { t } = useI18n();
+  const { t, townLabel } = useI18n();
   const toast = useToast();
 
-  const modes = (meta?.payment_modes || []).filter((m) => String(m.code).toUpperCase() !== 'SPLIT');
+  const modes = meta?.payment_modes || [];
   const accounts = meta?.accounts || [];
   const cashMode = modes.find((m) => String(m.code).toUpperCase() === 'CASH') || modes[0];
+  const splitMode = modes.find((m) => String(m.code).toUpperCase() === 'SPLIT');
   const officeCash = accounts.find((a) => a.type === 'cash') || accounts[0];
+  const bankAccount = accounts.find((a) => a.type === 'bank') || accounts[0];
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +59,9 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
   const [collectBillNo, setCollectBillNo] = useState('');
   const [collectModeId, setCollectModeId] = useState('');
   const [collectAccountId, setCollectAccountId] = useState('');
+  const [collectCashAmount, setCollectCashAmount] = useState('');
+  const [collectUpiAmount, setCollectUpiAmount] = useState('');
+  const [collectRemarks, setCollectRemarks] = useState('');
   const [collectBusy, setCollectBusy] = useState(false);
   const [collectErrors, setCollectErrors] = useState({});
   const [collectIdemKey, setCollectIdemKey] = useState('');
@@ -69,7 +73,7 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
   const [delBusy, setDelBusy] = useState(false);
 
   const endpoint = REGISTER_ENDPOINT[frequency] || '/api/daily-register';
-  const showMonthFilter = frequency === 'daily' || frequency === 'weekly';
+  const showMonthFilter = true;
 
   const load = (targetLoanId = null, townOverride = undefined) => {
     const activeTown = townOverride !== undefined ? townOverride : townFilter;
@@ -118,10 +122,18 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
     setCollectBillNo('');
     setCollectModeId(cashMode?.id ? String(cashMode.id) : '');
     setCollectAccountId(officeCash?.id ? String(officeCash.id) : '');
+    setCollectCashAmount('');
+    setCollectUpiAmount('');
+    setCollectRemarks('');
     setCollectErrors({});
     setCollectIdemKey(`reg-${selectedLoan?.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
     setCollectOpen(true);
   };
+
+  const isSplitCollect = splitMode && String(collectModeId) === String(splitMode.id);
+  const effectiveCollectAmount = isSplitCollect
+    ? fromPaise(toPaise(collectCashAmount) + toPaise(collectUpiAmount))
+    : fromPaise(toPaise(collectAmount));
 
   const submitCollect = async (e) => {
     e.preventDefault();
@@ -137,13 +149,18 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
       const res = await api.post('/api/collections', {
         installment_id: selectedLoan.next_due.id,
         collection_date: collectDate,
-        amount: fromPaise(toPaise(collectAmount)),
+        amount: effectiveCollectAmount,
         bill_no: collectBillNo.trim() || undefined,
         payment_mode_id: Number(collectModeId || cashMode?.id),
-        account_id: Number(collectAccountId || officeCash?.id) || undefined,
+        account_id: isSplitCollect ? undefined : (Number(collectAccountId || officeCash?.id) || undefined),
+        cash_amount: isSplitCollect ? fromPaise(toPaise(collectCashAmount)) : undefined,
+        upi_amount: isSplitCollect ? fromPaise(toPaise(collectUpiAmount)) : undefined,
+        cash_account_id: isSplitCollect && officeCash?.id ? Number(officeCash.id) : undefined,
+        upi_account_id: isSplitCollect && bankAccount?.id ? Number(bankAccount.id) : undefined,
+        remarks: collectRemarks.trim() || undefined,
         idempotency_key: collectIdemKey || undefined,
       });
-      toast.success(`Collected ${money(res.data?.collection?.amount ?? collectAmount)}`);
+      toast.success(`Collected ${money(res.data?.collection?.amount ?? effectiveCollectAmount)}`);
       setCollectOpen(false);
       load();
     } catch (err) {
@@ -243,7 +260,7 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
             <div>
               <h1 className="page-title" style={{ margin: 0 }}>
                 {selectedLoan.customer_name}
-                {selectedLoan.location && <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}> ({selectedLoan.location})</span>}
+                {selectedLoan.location && <span className="muted" style={{ fontSize: 14, fontWeight: 600 }}> ({townLabel(selectedLoan.location)})</span>}
                 {' · '}
                 <span className="badge PENDING">{selectedLoan.code}</span>
               </h1>
@@ -394,18 +411,31 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
                     <th className="nowrap">{dueColLabel}</th>
                     <th className="nowrap">Date</th>
                     <th className="nowrap">{billColLabel}</th>
+                    <th className="nowrap">Mode</th>
+                    <th className="nowrap">Notes</th>
                     <th className="right nowrap">Amount</th>
                     <th className="right nowrap">Total</th>
                     {canModify && <th className="right nowrap">Actions</th>}
                   </tr>
                 </thead>
                 <tbody>
-                  {entries.map((entry, idx) => (
+                  {entries.map((entry, idx) => {
+                    const isSplit = String(entry.payment_mode_code || '').toUpperCase() === 'SPLIT' || (Number(entry.cash_amount) > 0 && Number(entry.upi_amount) > 0);
+                    return (
                     <tr key={entry.id}>
                       <td className="nowrap">{idx + 1}</td>
                       <td className="nowrap" style={{ fontWeight: 700 }}>{formatDueLabel(entry.due_nos)}</td>
                       <td className="nowrap">{fmtDate(entry.collection_date)}</td>
                       <td className="nowrap">{entry.bill_no || '—'}</td>
+                      <td className="nowrap">
+                        <span className="badge PENDING">{entry.payment_mode || '—'}</span>
+                        {isSplit && (
+                          <div className="muted" style={{ fontSize: 10.5, marginTop: 2 }}>
+                            Cash {money(entry.cash_amount || 0)} + UPI {money(entry.upi_amount || 0)}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ maxWidth: 180 }}>{entry.remarks || '—'}</td>
                       <td className="right nowrap" style={{ color: '#10b981', fontWeight: 700 }}>{money(entry.amount)}</td>
                       <td className="right nowrap" style={{ fontWeight: 700 }}>{money(entry.display_running_total)}</td>
                       {canModify && (
@@ -425,11 +455,12 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
                         </td>
                       )}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
-                    <td colSpan={4} className="right">{t('col.total_collected', 'Total Collected')}</td>
+                    <td colSpan={6} className="right">{t('col.total_collected', 'Total Collected')}</td>
                     <td className="right" style={{ color: '#10b981' }}>{money(totalCollected)}</td>
                     <td className="right">{money(totalCollected)}</td>
                     {canModify && <td />}
@@ -447,7 +478,7 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
             footer={
               <>
                 <button type="button" className="btn secondary" onClick={() => setCollectOpen(false)} disabled={collectBusy}>{t('action.cancel', 'Cancel')}</button>
-                <button type="submit" form="freq-collect-form" className="btn" disabled={collectBusy || !(Number(collectAmount) > 0)}>
+                <button type="submit" form="freq-collect-form" className="btn" disabled={collectBusy || !(effectiveCollectAmount > 0)}>
                   {collectBusy ? 'Saving…' : t('action.save', 'Save')}
                 </button>
               </>
@@ -467,26 +498,6 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
                     required
                   />
                 </Field>
-                <Field label="Amount (₹) *" error={collectErrors.amount}>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    value={collectAmount}
-                    onChange={(e) => setCollectAmount(e.target.value)}
-                    placeholder="Enter amount collected"
-                    autoFocus
-                    required
-                  />
-                </Field>
-                <Field label={`${billColLabel} (Optional)`} error={collectErrors.bill_no}>
-                  <input
-                    type="text"
-                    value={collectBillNo}
-                    onChange={(e) => setCollectBillNo(e.target.value)}
-                    placeholder="Enter bill number"
-                  />
-                </Field>
                 <Field label="Payment Mode">
                   <select
                     value={collectModeId}
@@ -502,7 +513,61 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
                     {modes.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                   </select>
                 </Field>
+                {isSplitCollect ? (
+                  <>
+                    <Field label="Cash Amount (₹) *" error={collectErrors.cash_amount}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={collectCashAmount}
+                        onChange={(e) => setCollectCashAmount(e.target.value)}
+                        placeholder="Cash portion"
+                        autoFocus
+                      />
+                    </Field>
+                    <Field label="UPI Amount (₹) *" error={collectErrors.upi_amount}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={collectUpiAmount}
+                        onChange={(e) => setCollectUpiAmount(e.target.value)}
+                        placeholder="UPI portion"
+                      />
+                    </Field>
+                  </>
+                ) : (
+                  <Field label="Amount (₹) *" error={collectErrors.amount}>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      value={collectAmount}
+                      onChange={(e) => setCollectAmount(e.target.value)}
+                      placeholder="Enter amount collected"
+                      autoFocus
+                      required
+                    />
+                  </Field>
+                )}
+                <Field label={`${billColLabel} (Optional)`} error={collectErrors.bill_no}>
+                  <input
+                    type="text"
+                    value={collectBillNo}
+                    onChange={(e) => setCollectBillNo(e.target.value)}
+                    placeholder="Enter bill number"
+                  />
+                </Field>
               </div>
+              <Field label="Notes (Optional)" error={collectErrors.remarks}>
+                <input
+                  type="text"
+                  value={collectRemarks}
+                  onChange={(e) => setCollectRemarks(e.target.value)}
+                  placeholder="Enter note / remarks…"
+                />
+              </Field>
             </form>
           </Modal>
         )}
@@ -566,7 +631,7 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
           }}
         >
           <option value="">All Towns</option>
-          {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+          {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
         </select>
         <button className="btn sm" onClick={() => load()}>{t('field.search', 'Search')}</button>
         {embedded && (
@@ -608,7 +673,7 @@ export default function DailyCollection({ frequency = 'daily', initialLoanId = n
                     <td>
                       <div style={{ fontWeight: 700 }}>
                         {l.customer_name}
-                        {l.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({l.location})</span>}
+                        {l.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({townLabel(l.location)})</span>}
                       </div>
                       <div className="muted" style={{ fontSize: 11 }}>{l.customer_code} · {l.mobile || '—'}</div>
                     </td>

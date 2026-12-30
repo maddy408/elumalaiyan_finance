@@ -322,7 +322,8 @@ class CollectionController
         $totalAmount = (float)$db->scalar("SELECT COALESCE(SUM(col.amount), 0) $bs", $params);
         $rows = $db->fetchAll(
             "SELECT col.id, col.receipt_no, col.collection_date, col.amount, col.fine_amount,
-                    col.total_amount, col.status, col.reference_no, col.bill_no, col.loan_id,
+                    col.total_amount, col.status, col.reference_no, col.bill_no, col.remarks, col.loan_id,
+                    col.cash_amount, col.upi_amount,
                     l.code AS loan_code, l.frequency,
                     cu.id AS customer_id, cu.name AS customer_name, cu.customer_code,
                     COALESCE(NULLIF(cu.location,''), col.location) AS location,
@@ -330,7 +331,7 @@ class CollectionController
                      FROM chit_group_members cgm
                      JOIN chit_groups cg ON cg.id = cgm.group_id
                      WHERE cgm.customer_id = cu.id) AS chit_group_name,
-                    pm.name AS payment_mode
+                    pm.name AS payment_mode, pm.code AS payment_mode_code
              $bs ORDER BY col.collection_date DESC, col.id DESC LIMIT $perPage OFFSET $offset",
             $params
         );

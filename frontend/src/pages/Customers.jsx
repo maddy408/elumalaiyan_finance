@@ -6,9 +6,8 @@ import { Field, Modal, Confirm, IconView, IconEdit, IconDelete } from '../compon
 import { FiX } from 'react-icons/fi';
 import { useList } from '../hooks/useList';
 import { useAuth } from '../state/AuthContext';
+import { useI18n, TOWNS } from '../state/I18nContext';
 import { useToast } from '../state/ToastContext';
-
-const TOWNS = ['Chinthamani', 'Puliyangudi'];
 
 const emptyForm = {
   name: '', mobile: '', location: '', aadhar_number: '', alt_mobile: '', email: '', gender: '', dob: '',
@@ -17,6 +16,7 @@ const emptyForm = {
 
 export default function Customers() {
   const { can } = useAuth();
+  const { townLabel } = useI18n();
   const toast = useToast();
   const list = useList('/api/customers', { initialPerPage: 10, initialSort: 'name' });
 
@@ -90,7 +90,7 @@ export default function Customers() {
       render: (r) => (
         <>
           <Link to={`/customers/${r.id}`}>{r.name}</Link>
-          {r.location && <span className="muted" style={{ fontSize: 11.5 }}> ({r.location})</span>}
+          {r.location && <span className="muted" style={{ fontSize: 11.5 }}> ({townLabel(r.location)})</span>}
         </>
       ),
     },
@@ -168,7 +168,7 @@ export default function Customers() {
                   <Field label="Town" error={createErrors.location}>
                     <select value={createForm.location || ''} onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}>
                       <option value="">Select Town…</option>
-                      {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+                      {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
                     </select>
                   </Field>
                 </div>
@@ -194,7 +194,7 @@ export default function Customers() {
               value={list.q} onChange={(e) => list.setQ(e.target.value)} />
             <select value={list.filters.location || ''} onChange={(e) => list.setFilter('location', e.target.value)}>
               <option value="">All Towns</option>
-              {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+              {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
             </select>
             <select value={list.filters.status || ''} onChange={(e) => list.setFilter('status', e.target.value)}>
               <option value="">Any status</option>
@@ -268,7 +268,7 @@ export default function Customers() {
             <Field label="Town" error={editErrors.location}>
               <select value={editForm.location || ''} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}>
                 <option value="">Select Town…</option>
-                {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+                {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
               </select>
             </Field>
             <Field label="Address" error={editErrors.address_line1}>

@@ -176,9 +176,11 @@ class DailyRegisterController
 
             $collections = $db->fetchAll(
                 "SELECT col.id, col.receipt_no, col.bill_no, col.collection_date, col.amount, col.fine_amount, col.total_amount,
-                        col.payment_mode_id, col.account_id, col.cash_amount, col.upi_amount, col.reference_no, col.remarks,
+                        col.payment_mode_id, pm.name AS payment_mode, pm.code AS payment_mode_code,
+                        col.account_id, col.cash_amount, col.upi_amount, col.reference_no, col.remarks,
                         GROUP_CONCAT(DISTINCT i.installment_no ORDER BY i.installment_no SEPARATOR ', ') AS due_nos
                  FROM collections col
+                 LEFT JOIN payment_modes pm ON pm.id = col.payment_mode_id
                  LEFT JOIN collection_allocations ca ON ca.collection_id = col.id
                  LEFT JOIN installments i ON i.id = ca.installment_id
                  WHERE col.loan_id = :lid AND col.status = 'posted' AND col.deleted_at IS NULL

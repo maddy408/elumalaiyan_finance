@@ -4,6 +4,7 @@ import { api, money, fmtDate } from '../api/client';
 import { Spinner, ErrorState, EmptyState, Modal, Field } from '../components/ui';
 import { useList } from '../hooks/useList';
 import { useAuth } from '../state/AuthContext';
+import { useI18n, TOWNS } from '../state/I18nContext';
 import { useToast } from '../state/ToastContext';
 import {
   FiX, FiFileText, FiPhone, FiArrowRight, FiDownload,
@@ -11,11 +12,11 @@ import {
 } from 'react-icons/fi';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const TOWNS = ['Chinthamani', 'Puliyangudi'];
 
 export default function Collection({ defaultSchedule = '', pageTitle = 'Collection' }) {
   const nav = useNavigate();
   const { can } = useAuth();
+  const { townLabel } = useI18n();
   const toast = useToast();
 
   const [tab, setTab] = useState('entries'); // 'entries' | 'groups' | 'workload'
@@ -322,7 +323,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
                 />
                 <span>
                   <b>{c.name}</b>
-                  {c.location ? <span className="muted"> ({c.location})</span> : null}
+                  {c.location ? <span className="muted"> ({townLabel(c.location)})</span> : null}
                   {' '}
                   <span className="muted">({c.customer_code}) {c.mobile || ''}</span>
                 </span>
@@ -386,7 +387,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
               }}
             >
               <option value="">All Towns</option>
-              {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+              {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
             </select>
             <select
               value={entryFreq}
@@ -448,29 +449,43 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
                       <th>Customer Name</th>
                       <th className="nowrap">Bill No</th>
                       <th className="nowrap">Group</th>
+                      <th className="nowrap">Mode</th>
+                      <th className="nowrap">Notes</th>
                       <th className="right nowrap">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {entries.map((row, idx) => (
+                    {entries.map((row, idx) => {
+                      const isSplit = String(row.payment_mode_code || '').toUpperCase() === 'SPLIT' || (Number(row.cash_amount) > 0 && Number(row.upi_amount) > 0);
+                      return (
                       <tr key={row.id} style={{ cursor: 'pointer' }} onClick={() => nav(`/collection/chit/${row.loan_id}`)}>
                         <td className="nowrap">{idx + 1}</td>
                         <td>
                           <div style={{ fontWeight: 700 }}>
                             {row.customer_name}
-                            {row.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({row.location})</span>}
+                            {row.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({townLabel(row.location)})</span>}
                           </div>
                           <div className="muted" style={{ fontSize: 11 }}>{row.customer_code} · {row.loan_code}</div>
                         </td>
                         <td className="nowrap">{row.bill_no || '—'}</td>
                         <td className="nowrap"><span className="badge PENDING">{formatGroup(row)}</span></td>
+                        <td className="nowrap">
+                          <span className="badge PENDING">{row.payment_mode || '—'}</span>
+                          {isSplit && (
+                            <div className="muted" style={{ fontSize: 10.5, marginTop: 2 }}>
+                              Cash {money(row.cash_amount || 0)} + UPI {money(row.upi_amount || 0)}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ maxWidth: 180 }}>{row.remarks || '—'}</td>
                         <td className="right nowrap" style={{ color: '#10b981', fontWeight: 700 }}>{money(row.amount)}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                   <tfoot>
                     <tr style={{ background: '#f8fafc', fontWeight: 800 }}>
-                      <td colSpan={4} className="right">Total</td>
+                      <td colSpan={6} className="right">Total</td>
                       <td className="right" style={{ color: '#10b981' }}>{money(totalDayCollected)}</td>
                     </tr>
                   </tfoot>
@@ -529,7 +544,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
                           <td>
                             <div style={{ fontWeight: 700 }}>
                               {m.customer_name}
-                              {m.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({m.location})</span>}
+                              {m.location && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({townLabel(m.location)})</span>}
                             </div>
                             <div className="muted" style={{ fontSize: 11 }}>{m.customer_code} · {m.mobile || '—'}</div>
                           </td>
@@ -633,7 +648,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
               }} />
             <select value={list.filters.location || ''} onChange={(e) => list.setFilter('location', e.target.value)}>
               <option value="">All Towns</option>
-              {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+              {TOWNS.map((tw) => <option key={tw} value={tw}>{townLabel(tw)}</option>)}
             </select>
             <select value={list.filters.status || ''} onChange={(e) => list.setFilter('status', e.target.value)}>
               <option value="">All Statuses</option>
@@ -694,7 +709,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
                           <td data-label="Customer">
                             <div style={{ fontWeight: 700 }}>
                               {loan.customer_name}
-                              {loan.location_name && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({loan.location_name})</span>}
+                              {loan.location_name && <span className="muted" style={{ fontSize: 11.5, fontWeight: 600 }}> ({townLabel(loan.location_name)})</span>}
                             </div>
                             <div className="muted" style={{ fontSize: 11 }}>{loan.customer_code} · <FiPhone size={10} style={{ verticalAlign: -1 }} /> {loan.mobile || '—'}</div>
                           </td>

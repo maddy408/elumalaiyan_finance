@@ -77,7 +77,7 @@ export default function Expenses({ embedded }) {
     { key: 'category', header: 'Category', sortable: true },
     { key: 'account_name', header: 'Source', render: (r) => r.account_name ? `${r.account_name} (${r.account_type})` : '—' },
     { key: 'amount', header: 'Amount', align: 'right', sortable: true, render: (r) => money(r.amount) },
-    { key: 'remarks', header: 'Remarks', render: (r) => r.remarks || '—' },
+    { key: 'remarks', header: 'Notes', render: (r) => r.remarks || '—' },
     { key: 'status', header: 'Status', render: (r) => <span className={`badge ${r.status === 'active' ? 'active' : 'cancelled'}`}>{r.status}</span> },
     {
       key: '_a', header: 'Action', align: 'right', render: (r) => r.status === 'active' && (

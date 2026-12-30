@@ -62,7 +62,13 @@ const EN = {
   'col.office_expense': 'Office Expense',
   'col.groups': 'Chit Groups',
   'col.all_monthly': 'All Monthly Chits',
+  'town.chinthamani': 'Chinthamani',
+  'town.puliyangudi': 'Puliyangudi',
+  'town.vasudevanallur': 'Vasudevanallur',
+  'town.singilipatti': 'Singilipatti',
 };
+
+export const TOWNS = ['Chinthamani', 'Puliyangudi', 'Vasudevanallur', 'Singilipatti'];
 
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(() => {
@@ -95,8 +101,17 @@ export function I18nProvider({ children }) {
     [messages]
   );
 
-  const value = useMemo(() => ({ lang, setLang, t, ready }), [lang, setLang, t, ready]);
+  const townLabel = useCallback(
+    (name) => {
+      if (!name) return '';
+      const key = `town.${String(name).trim().toLowerCase()}`;
+      return messages[key] ?? EN[key] ?? name;
+    },
+    [messages]
+  );
+
+  const value = useMemo(() => ({ lang, setLang, t, townLabel, ready }), [lang, setLang, t, townLabel, ready]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
-export const useI18n = () => useContext(I18nContext) || { lang: 'en', setLang: () => {}, t: (k, f) => f ?? k, ready: true };
+export const useI18n = () => useContext(I18nContext) || { lang: 'en', setLang: () => {}, t: (k, f) => f ?? k, townLabel: (n) => n || '', ready: true };

@@ -33,7 +33,7 @@ export default function CollectionChit() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { can, refreshMeta } = useAuth();
-  const { t } = useI18n();
+  const { t, townLabel } = useI18n();
   const toast = useToast();
   const [loan, setLoan] = useState(null);
   const [error, setError] = useState(null);
@@ -237,7 +237,7 @@ export default function CollectionChit() {
                 <Link to={`/customers/${loan.customer_id}`} style={{ fontWeight: 800, fontSize: 15, color: '#0f172a' }}>
                   {c.name}
                   {(c.location || loan.location?.name) && (
-                    <span className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}> ({c.location || loan.location?.name})</span>
+                    <span className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}> ({townLabel(c.location || loan.location?.name)})</span>
                   )}
                 </Link>
                 <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{c.customer_code}</div>
@@ -434,6 +434,7 @@ export default function CollectionChit() {
                     <th>Bill No</th>
                     <th>Date</th>
                     <th>Mode</th>
+                    <th>Notes</th>
                     <th className="right">Paid (actual)</th>
                     <th>Status</th>
                     <th></th>
@@ -443,6 +444,7 @@ export default function CollectionChit() {
                   {loan.collections.map((col) => {
                     const isRev = String(col.receipt_no).endsWith('-REV');
                     const isSettlement = col.collection_type === 'close_settlement';
+                    const isSplit = Number(col.cash_amount) > 0 && Number(col.upi_amount) > 0;
                     return (
                       <tr key={col.id} style={col.status !== 'posted' ? { opacity: 0.6 } : undefined}>
                         <td data-label="Receipt" style={{ fontWeight: 700 }}>
@@ -453,7 +455,19 @@ export default function CollectionChit() {
                         </td>
                         <td data-label="Bill No">{col.bill_no || '—'}</td>
                         <td data-label="Date">{fmtDate(col.collection_date)}</td>
-                        <td data-label="Mode">{isSettlement ? '—' : <span className="badge PENDING">{col.payment_mode}</span>}</td>
+                        <td data-label="Mode">
+                          {isSettlement ? '—' : (
+                            <>
+                              <span className="badge PENDING">{col.payment_mode}</span>
+                              {isSplit && (
+                                <div className="muted" style={{ fontSize: 10.5, marginTop: 2 }}>
+                                  Cash {money(col.cash_amount || 0)} + UPI {money(col.upi_amount || 0)}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </td>
+                        <td data-label="Notes" style={{ maxWidth: 180 }}>{col.remarks || '—'}</td>
                         <td data-label="Paid (actual)" className="right">
                           <div style={{ fontWeight: 800, color: '#10b981', fontSize: 14 }}>
                             {money(col.total_amount || (Number(col.amount) + Number(col.fine_amount || 0)))}
