@@ -54,14 +54,14 @@ class DashboardController
         // cancelled chit has no ongoing collection workload.
         $sched = $db->fetch(
             "SELECT
-                COALESCE(SUM(CASE WHEN i.status = 'OVERDUE' THEN i.balance_amount ELSE 0 END),0) AS overdue_amount,
+                COALESCE(SUM(CASE WHEN i.status = 'OVERDUE' OR (i.status = 'PARTIAL' AND i.due_date < :t_od) THEN i.balance_amount ELSE 0 END),0) AS overdue_amount,
                 COUNT(DISTINCT CASE WHEN i.balance_amount > 0 THEN l.customer_id END) AS pending_customers,
                 COUNT(DISTINCT CASE WHEN i.due_date = :t2 AND i.status <> 'COMPLETED' THEN l.customer_id END) AS due_customers,
                 COALESCE(SUM(i.balance_amount),0) AS outstanding_total
              FROM installments i
              JOIN loans_or_chits l ON l.id = i.loan_id
              WHERE l.status = 'active' AND l.deleted_at IS NULL AND $scopeSql",
-            $scopeParams + ['t2' => $today]
+            $scopeParams + ['t2' => $today, 't_od' => $today]
         );
 
         // "Chit Performance" cards' due-side figure: payable_amount (the

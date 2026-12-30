@@ -39,21 +39,14 @@ class LoanController
 
     /** POST /api/loans/preview  - flat schedule preview, saves nothing */
     /**
-     * Keep the repayment frequency and the internal schedule_type consistent.
-     * frequency is the user-facing cadence (daily/weekly/monthly); schedule_type
-     * is the engine key that ScheduleService::computeDueDates() understands.
-     * Monthly keeps whatever MONTHLY_* variant was chosen (weekday cycle / interval).
+     * All chits are monthly-tenured; `frequency` (daily/weekly/monthly) represents
+     * the collection style, while the underlying installment schedule stays monthly.
      */
     private static function syncScheduleType(string $frequency, ?string $scheduleType): string
     {
-        return match ($frequency) {
-            'daily'   => 'DAILY',
-            'weekly'  => 'WEEKLY',
-            'monthly' => in_array($scheduleType, ['MONTHLY_WEEKDAY', 'MONTHLY_DAILY', 'MONTHLY_INTERVAL'], true)
-                ? $scheduleType
-                : 'MONTHLY_DAILY',
-            default   => $scheduleType ?: 'WEEKLY',
-        };
+        return in_array($scheduleType, ['MONTHLY_WEEKDAY', 'MONTHLY_DAILY', 'MONTHLY_INTERVAL'], true)
+            ? $scheduleType
+            : 'MONTHLY_DAILY';
     }
 
     /**
@@ -202,7 +195,15 @@ class LoanController
             ['l' => $loan['id']]
         );
         $loan['installments'] = $db->fetchAll(
-            'SELECT * FROM installments WHERE loan_id = :l ORDER BY installment_no', ['l' => $loan['id']]
+            "SELECT i.*,
+                    (SELECT GROUP_CONCAT(DISTINCT NULLIF(c.bill_no, '') ORDER BY c.id SEPARATOR ', ')
+                     FROM collection_allocations ca
+                     JOIN collections c ON c.id = ca.collection_id
+                     WHERE ca.installment_id = i.id AND c.status = 'posted' AND c.deleted_at IS NULL) AS bill_no
+             FROM installments i
+             WHERE i.loan_id = :l
+             ORDER BY i.installment_no",
+            ['l' => $loan['id']]
         );
         $loan['summary'] = \App\Services\CollectionService::loanSummary((int)$loan['id']);
         $loan['distribution']  = \App\Services\DistributionService::summary((int)$loan['id']);

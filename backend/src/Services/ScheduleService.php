@@ -44,6 +44,10 @@ final class ScheduleService
             ];
         }
 
+        // Ensure overdue status is up-to-date before deciding which rows are
+        // OVERDUE (preserved) vs future PENDING (updated to new EMI).
+        self::refreshOverdue($loanId);
+
         $tenure = (int)$loan['tenure'];
         $breakdown = EmiService::breakdown($loan);
         $dueDates  = self::computeDueDates($loan, $tenure);
@@ -106,7 +110,9 @@ final class ScheduleService
                     || Money::gt($row['fine_paid'], 0);
                 $newDue = $dueDateLocked ? $row['due_date'] : $due;
                 $newBalance = Money::max(Money::sub($payable, $row['paid_amount']), 0);
+                $newStatus = CollectionService::deriveStatus($newBalance, $row['paid_amount'], $newDue);
                 $changed = $newDue !== $row['due_date']
+                    || $newStatus !== $row['status']
                     || Money::cmp($row['emi_amount'], $plan['emi_amount']) !== 0
                     || Money::cmp($row['other_charges'], $plan['other_charges']) !== 0
                     || Money::cmp($row['payable_amount'], $payable) !== 0
@@ -118,6 +124,7 @@ final class ScheduleService
                         'other_charges'  => $plan['other_charges'],
                         'payable_amount' => $payable,
                         'balance_amount' => $newBalance,
+                        'status'         => $newStatus,
                         'updated_at'     => BusinessDate::utcNow(),
                     ], 'id = :id', ['id' => $row['id']]);
                     $updated++;

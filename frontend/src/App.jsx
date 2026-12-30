@@ -45,8 +45,8 @@ export default function App() {
       <Route element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<Dashboard />} />
         <Route path="collection" element={<RequirePerm perm="collection.view"><Collection /></RequirePerm>} />
-        <Route path="daily-collection" element={<RequirePerm perm="collection.view"><DailyCollection /></RequirePerm>} />
-        <Route path="weekly-collection" element={<RequirePerm perm="collection.view"><Collection key="weekly" defaultSchedule="WEEKLY" pageTitle="Weekly Collection" /></RequirePerm>} />
+        <Route path="daily-collection" element={<RequirePerm perm="collection.view"><DailyCollection key="daily" frequency="daily" /></RequirePerm>} />
+        <Route path="weekly-collection" element={<RequirePerm perm="collection.view"><DailyCollection key="weekly" frequency="weekly" /></RequirePerm>} />
         <Route path="monthly-collection" element={<RequirePerm perm="collection.view"><MonthlyCollection /></RequirePerm>} />
         <Route path="collection/chit/:id" element={<RequirePerm perm="collection.view"><CollectionChit /></RequirePerm>} />
         <Route path="pending" element={<RequirePerm perm="pending.view"><Pending /></RequirePerm>} />

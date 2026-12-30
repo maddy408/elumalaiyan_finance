@@ -29,7 +29,7 @@ class PendingController
         $dateFrom = $req->queryParam('date_from');
 
         $where = ["l.status = 'active'", 'l.deleted_at IS NULL'];
-        $params = ['as_of' => $asOfDate];
+        $params = ['as_of' => $asOfDate, 'today_od1' => $today, 'today_od2' => $today];
 
         [$scopeSql, $sp] = Guard::loanScopeSql($user, 'l');
         $where[] = $scopeSql;
@@ -56,8 +56,8 @@ class PendingController
                     (SELECT COALESCE(SUM(i.paid_amount),0)    FROM installments i WHERE i.loan_id = l.id) AS paid_total,
                     (SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i WHERE i.loan_id = l.id) AS total_chit_balance,
                     (SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i WHERE i.loan_id = l.id AND i.due_date <= :as_of $dateFromCond) AS pending_due_amount,
-                    (SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i WHERE i.loan_id = l.id AND i.status = 'OVERDUE') AS overdue_amount,
-                    (SELECT COUNT(*)                          FROM installments i WHERE i.loan_id = l.id AND i.status = 'OVERDUE') AS overdue_count
+                    (SELECT COALESCE(SUM(i.balance_amount),0) FROM installments i WHERE i.loan_id = l.id AND (i.status = 'OVERDUE' OR (i.status = 'PARTIAL' AND i.due_date < :today_od1))) AS overdue_amount,
+                    (SELECT COUNT(*)                          FROM installments i WHERE i.loan_id = l.id AND (i.status = 'OVERDUE' OR (i.status = 'PARTIAL' AND i.due_date < :today_od2))) AS overdue_count
              FROM loans_or_chits l
              JOIN customers c ON c.id = l.customer_id
              WHERE $whereSql
@@ -68,12 +68,17 @@ class PendingController
 
         foreach ($chits as &$ch) {
             ScheduleService::refreshOverdue((int)$ch['chit_id']);
+            $dueParams = ['l' => $ch['chit_id'], 'as_of' => $asOfDate, 'today_flag' => $today];
+            if ($dateFrom) {
+                $dueParams['df'] = $dateFrom;
+            }
             $ch['due_installments'] = $db->fetchAll(
-                "SELECT id, installment_no, due_date, payable_amount, paid_amount, balance_amount, status, last_paid_date
+                "SELECT id, installment_no, due_date, payable_amount, paid_amount, balance_amount, status, last_paid_date,
+                        CASE WHEN status = 'OVERDUE' OR (status = 'PARTIAL' AND due_date < :today_flag) THEN 1 ELSE 0 END AS is_overdue
                  FROM installments
                  WHERE loan_id = :l AND balance_amount > 0 AND due_date <= :as_of $dateFromCond
                  ORDER BY installment_no",
-                $params + ['l' => $ch['chit_id']]
+                $dueParams
             );
             $ch['next_due'] = $ch['due_installments'][0] ?? null;
             // Map outstanding to the actual pending due amount

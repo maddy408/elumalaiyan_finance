@@ -158,7 +158,12 @@ class MonthlyGroupController
                     (SELECT i.id FROM installments i WHERE i.loan_id = l.id AND i.balance_amount > 0 ORDER BY i.installment_no ASC LIMIT 1) AS next_due_id
              FROM chit_group_members m
              JOIN customers c ON c.id = m.customer_id AND c.deleted_at IS NULL
-             LEFT JOIN loans_or_chits l ON l.id = m.loan_id AND l.deleted_at IS NULL
+             LEFT JOIN loans_or_chits l ON l.id = COALESCE(
+                 m.loan_id,
+                 (SELECT l2.id FROM loans_or_chits l2
+                  WHERE l2.customer_id = c.id AND l2.deleted_at IS NULL
+                  ORDER BY (l2.status = 'active') DESC, l2.id DESC LIMIT 1)
+             ) AND l.deleted_at IS NULL
              WHERE m.group_id = :gid
              ORDER BY c.name ASC",
             ['gid' => $groupId]

@@ -55,16 +55,43 @@ final class CollectionService
 
             if ($explicitIds) {
                 $ph = implode(',', array_fill(0, count($explicitIds), '?'));
+                $previewRows = $db->run(
+                    "SELECT id, loan_id FROM installments WHERE id IN ($ph)",
+                    $explicitIds
+                )->fetchAll(\PDO::FETCH_ASSOC);
+                if (count($previewRows) !== count($explicitIds)) {
+                    throw HttpException::validation(['installment_ids' => ['One or more selected dues no longer exist.']]);
+                }
+                $loanIds = array_unique(array_map(fn ($r) => (int) $r['loan_id'], $previewRows));
+                if (count($loanIds) !== 1) {
+                    throw HttpException::validation(['installment_ids' => ['All selected dues must belong to the same chit.']]);
+                }
+                $targetLoanId = $loanIds[0];
+            } else {
+                $previewInst = $db->fetch('SELECT id, loan_id FROM installments WHERE id = :id', ['id' => (int) $payload['installment_id']]);
+                if (!$previewInst) {
+                    throw HttpException::notFound('Installment not found');
+                }
+                $targetLoanId = (int) $previewInst['loan_id'];
+            }
+
+            // Lock parent chit first to serialize concurrent collections and avoid lock-order deadlocks.
+            $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => $targetLoanId]);
+            if (!$loan) {
+                throw HttpException::notFound('Chit not found');
+            }
+            if ($loan['deleted_at'] !== null || in_array($loan['status'], ['cancelled', 'deactivated', 'closed'], true)) {
+                throw HttpException::conflict('Chit is ' . ($loan['deleted_at'] ? 'deleted' : $loan['status']) . '; collections are not allowed');
+            }
+
+            if ($explicitIds) {
+                $ph = implode(',', array_fill(0, count($explicitIds), '?'));
                 $selected = $db->run(
                     "SELECT * FROM installments WHERE id IN ($ph) ORDER BY installment_no FOR UPDATE",
                     $explicitIds
                 )->fetchAll(\PDO::FETCH_ASSOC);
                 if (count($selected) !== count($explicitIds)) {
                     throw HttpException::validation(['installment_ids' => ['One or more selected dues no longer exist.']]);
-                }
-                $loanIds = array_unique(array_map(fn ($r) => (int) $r['loan_id'], $selected));
-                if (count($loanIds) !== 1) {
-                    throw HttpException::validation(['installment_ids' => ['All selected dues must belong to the same chit.']]);
                 }
                 foreach ($selected as $r) {
                     if ($r['status'] === 'COMPLETED') {
@@ -74,19 +101,20 @@ final class CollectionService
                 $startInst = $selected[0];
                 $explicitSet = $selected;
             } else {
-                $startInst = $db->fetch('SELECT * FROM installments WHERE id = :id FOR UPDATE', ['id' => (int)$payload['installment_id']]);
+                $startInst = $db->fetch('SELECT * FROM installments WHERE id = :id FOR UPDATE', ['id' => (int) $payload['installment_id']]);
                 if (!$startInst) {
                     throw HttpException::notFound('Installment not found');
                 }
+                if ($startInst['status'] === 'COMPLETED') {
+                    $oldestOpen = $db->fetch(
+                        "SELECT * FROM installments WHERE loan_id = :l AND status <> 'COMPLETED' ORDER BY installment_no ASC LIMIT 1 FOR UPDATE",
+                        ['l' => (int) $loan['id']]
+                    );
+                    if ($oldestOpen) {
+                        $startInst = $oldestOpen;
+                    }
+                }
                 $explicitSet = null;
-            }
-
-            $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => $startInst['loan_id']]);
-            if (!$loan) {
-                throw HttpException::notFound('Chit not found');
-            }
-            if ($loan['deleted_at'] !== null || in_array($loan['status'], ['cancelled', 'deactivated', 'closed'], true)) {
-                throw HttpException::conflict('Chit is ' . ($loan['deleted_at'] ? 'deleted' : $loan['status']) . '; collections are not allowed');
             }
 
             $collectionDate = $payload['collection_date'];
@@ -106,6 +134,21 @@ final class CollectionService
 
             if (Money::lte($amount, 0) && Money::lte($fineAmount, 0)) {
                 throw HttpException::validation(['amount' => ['Enter a payment amount greater than 0']]);
+            }
+
+            if (Money::gt($amount, 0)) {
+                $totalRemaining = Money::of($db->scalar(
+                    "SELECT COALESCE(SUM(balance_amount), 0) FROM installments WHERE loan_id = :l AND status <> 'COMPLETED'",
+                    ['l' => (int) $loan['id']]
+                ));
+                if (Money::lte($totalRemaining, 0)) {
+                    throw HttpException::conflict('All installments on this chit are already fully paid.');
+                }
+                if (Money::gt($amount, $totalRemaining)) {
+                    throw HttpException::validation([
+                        'amount' => ['Collection amount (' . $amount . ') cannot exceed the remaining chit balance (' . $totalRemaining . ').'],
+                    ]);
+                }
             }
 
             // ---- resolve the account the money lands in (Cash -> Office Cash) ----
@@ -146,15 +189,31 @@ final class CollectionService
                 'cash_account_id' => $payload['cash_account_id'] ?? null,
                 'upi_account_id'  => $payload['upi_account_id'] ?? null,
                 'reference_no'    => $payload['reference_no'] ?? null,
-                'bill_no'         => $payload['bill_no'] ?? null,
+                'bill_no'         => isset($payload['bill_no']) && trim((string) $payload['bill_no']) !== '' ? trim((string) $payload['bill_no']) : null,
                 'remarks'         => $payload['remarks'] ?? null,
                 'idempotency_key' => $idemKey,
                 'status'          => 'posted',
                 'created_at'      => BusinessDate::utcNow(),
             ]);
 
-            // ---- allocate the amount across the target installments ----
-            $touched = self::allocate($db, (int)$loan['id'], $startInst, $explicitSet, $amount, $fineAmount, $collectionId, $collectionDate);
+            // ---- allocate in deterministic (collection_date ASC, id ASC) order ----
+            $hasLaterPosted = (bool) $db->scalar(
+                "SELECT 1 FROM collections
+                  WHERE loan_id = :l AND id <> :id AND status = 'posted' AND deleted_at IS NULL
+                    AND (collection_type IS NULL OR collection_type <> 'close_settlement')
+                    AND collection_date > :d
+                  LIMIT 1",
+                ['l' => (int) $loan['id'], 'id' => $collectionId, 'd' => $collectionDate]
+            );
+            if ($hasLaterPosted) {
+                self::reallocateLoan($db, (int) $loan['id']);
+                $touched = array_map(
+                    fn ($r) => (int) $r['installment_id'],
+                    $db->fetchAll('SELECT installment_id FROM collection_allocations WHERE collection_id = :c', ['c' => $collectionId])
+                );
+            } else {
+                $touched = self::allocate($db, (int)$loan['id'], $startInst, $explicitSet, $amount, $fineAmount, $collectionId, $collectionDate);
+            }
 
             self::syncLoanStatus($db, (int)$loan['id']);
 
@@ -210,13 +269,15 @@ final class CollectionService
                 '0.00'
             );
             if (Money::gt($amount, $explicitBalanceSum)) {
+                $selectedIds = array_map(fn ($i) => (int)$i['id'], $installments);
                 $maxNo = max(array_map(fn ($i) => (int)$i['installment_no'], $installments));
-                $more = $db->fetchAll(
+                $ph = implode(',', array_fill(0, count($selectedIds), '?'));
+                $more = $db->run(
                     "SELECT * FROM installments
-                     WHERE loan_id = :l AND installment_no > :n AND status <> 'COMPLETED'
-                     ORDER BY installment_no FOR UPDATE",
-                    ['l' => $loanId, 'n' => $maxNo]
-                );
+                     WHERE loan_id = ? AND status <> 'COMPLETED' AND id NOT IN ($ph)
+                     ORDER BY (installment_no > ?) DESC, installment_no ASC FOR UPDATE",
+                    array_merge([$loanId], $selectedIds, [$maxNo])
+                )->fetchAll(\PDO::FETCH_ASSOC);
                 $installments = array_merge($installments, $more);
             }
         } else {
@@ -290,6 +351,15 @@ final class CollectionService
     {
         $db = Database::instance();
         return $db->transaction(function ($db) use ($user, $collectionId, $in) {
+            $meta = $db->fetch('SELECT id, loan_id FROM collections WHERE id = :id AND deleted_at IS NULL', ['id' => $collectionId]);
+            if (!$meta) {
+                throw HttpException::notFound('Collection not found');
+            }
+            // Canonical lock order: parent chit -> collection -> installments
+            $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => (int) $meta['loan_id']]);
+            if (!$loan || $loan['deleted_at'] !== null || in_array($loan['status'], ['cancelled', 'deactivated', 'closed'], true)) {
+                throw HttpException::conflict('This chit is not open for collection edits');
+            }
             $col = $db->fetch('SELECT * FROM collections WHERE id = :id AND deleted_at IS NULL FOR UPDATE', ['id' => $collectionId]);
             if (!$col) {
                 throw HttpException::notFound('Collection not found');
@@ -297,18 +367,8 @@ final class CollectionService
             if ($col['status'] !== 'posted') {
                 throw HttpException::conflict('Only a posted collection can be edited (this one is ' . $col['status'] . ')');
             }
-
-            $firstInstId = $db->scalar(
-                'SELECT installment_id FROM collection_allocations WHERE collection_id = :c ORDER BY id LIMIT 1',
-                ['c' => $collectionId]
-            );
-            $startInst = $firstInstId ? $db->fetch('SELECT * FROM installments WHERE id = :id FOR UPDATE', ['id' => $firstInstId]) : null;
-            if (!$startInst) {
-                throw HttpException::conflict('This collection has no installment allocations to re-target');
-            }
-            $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => (int)$col['loan_id']]);
-            if (!$loan || $loan['deleted_at'] !== null || in_array($loan['status'], ['cancelled', 'deactivated', 'closed'], true)) {
-                throw HttpException::conflict('This chit is not open for collection edits');
+            if (($col['collection_type'] ?? 'installment') === 'close_settlement') {
+                throw HttpException::conflict('Use Edit Close Settlement to update a close settlement collection');
             }
 
             $amount = array_key_exists('amount', $in) && $in['amount'] !== null ? Money::of($in['amount']) : Money::of($col['amount']);
@@ -317,6 +377,11 @@ final class CollectionService
                 throw HttpException::validation(['amount' => ['Enter a payment amount greater than 0']]);
             }
             $collectionDate = $in['collection_date'] ?? $col['collection_date'];
+            if (!empty($loan['start_date']) && $collectionDate < $loan['start_date']) {
+                throw HttpException::validation([
+                    'collection_date' => ["Collection date cannot be before the chit start date ({$loan['start_date']})."],
+                ]);
+            }
             $modeId = array_key_exists('payment_mode_id', $in) && $in['payment_mode_id'] ? (int)$in['payment_mode_id'] : (int)$col['payment_mode_id'];
             $accountId = array_key_exists('account_id', $in) && $in['account_id'] ? (int)$in['account_id'] : $col['account_id'];
             $cashAmount = array_key_exists('cash_amount', $in) ? $in['cash_amount'] : $col['cash_amount'];
@@ -325,11 +390,27 @@ final class CollectionService
             $upiAccountId = array_key_exists('upi_account_id', $in) ? $in['upi_account_id'] : $col['upi_account_id'];
 
             // Reverse the OLD effect exactly once, then delete its allocation rows
-            // (they're about to be replaced, not layered under new ones).
+            // so we can validate the updated amount against real remaining balance
+            // and replay every posted collection in chronological order.
             self::unwindAllocations($db, $collectionId);
             $db->run('DELETE FROM collection_allocations WHERE collection_id = :c', ['c' => $collectionId]);
 
+            if (Money::gt($amount, 0)) {
+                $availableBalance = Money::of($db->scalar(
+                    "SELECT COALESCE(SUM(balance_amount), 0) FROM installments WHERE loan_id = :l AND status <> 'COMPLETED'",
+                    ['l' => (int) $loan['id']]
+                ));
+                if (Money::gt($amount, $availableBalance)) {
+                    throw HttpException::validation([
+                        'amount' => ['Updated amount (' . $amount . ') cannot exceed the remaining chit balance (' . $availableBalance . ').'],
+                    ]);
+                }
+            }
+
             $total = Money::add($amount, $fineAmount);
+            $newBillNo = array_key_exists('bill_no', $in)
+                ? (($in['bill_no'] !== null && trim((string) $in['bill_no']) !== '') ? trim((string) $in['bill_no']) : null)
+                : $col['bill_no'];
             $db->update('collections', [
                 'amount'          => $amount,
                 'fine_amount'     => $fineAmount,
@@ -342,13 +423,11 @@ final class CollectionService
                 'cash_account_id' => $cashAccountId,
                 'upi_account_id'  => $upiAccountId,
                 'reference_no'    => array_key_exists('reference_no', $in) ? $in['reference_no'] : $col['reference_no'],
-                'bill_no'         => array_key_exists('bill_no', $in) ? $in['bill_no'] : $col['bill_no'],
+                'bill_no'         => $newBillNo,
                 'remarks'         => array_key_exists('remarks', $in) ? $in['remarks'] : $col['remarks'],
             ], 'id = :id', ['id' => $collectionId]);
 
-            // Re-fetch the start installment (unwind may have changed its balance/status).
-            $startInst = $db->fetch('SELECT * FROM installments WHERE id = :id FOR UPDATE', ['id' => $startInst['id']]);
-            self::allocate($db, (int)$loan['id'], $startInst, null, $amount, $fineAmount, $collectionId, $collectionDate);
+            self::reallocateLoan($db, (int)$loan['id']);
 
             self::syncLoanStatus($db, (int)$loan['id']);
 
@@ -379,6 +458,11 @@ final class CollectionService
     {
         $db = Database::instance();
         return $db->transaction(function ($db) use ($user, $collectionId, $reason) {
+            $meta = $db->fetch('SELECT id, loan_id FROM collections WHERE id = :id AND deleted_at IS NULL', ['id' => $collectionId]);
+            if (!$meta) {
+                throw HttpException::notFound('Collection not found');
+            }
+            $loan = $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => (int) $meta['loan_id']]);
             $col = $db->fetch('SELECT * FROM collections WHERE id = :id AND deleted_at IS NULL FOR UPDATE', ['id' => $collectionId]);
             if (!$col) {
                 throw HttpException::notFound('Collection not found');
@@ -396,6 +480,7 @@ final class CollectionService
                 'cancel_reason' => $reason,
             ], 'id = :id', ['id' => $collectionId]);
 
+            self::reallocateLoan($db, (int)$col['loan_id']);
             self::syncLoanStatus($db, (int)$col['loan_id']);
 
             Audit::log('collection.cancel', 'collection', 'collection', $collectionId,
@@ -417,20 +502,29 @@ final class CollectionService
     {
         $db = Database::instance();
         return $db->transaction(function ($db) use ($user, $collectionId, $reason) {
+            $meta = $db->fetch('SELECT id, loan_id FROM collections WHERE id = :id AND deleted_at IS NULL', ['id' => $collectionId]);
+            if (!$meta) {
+                throw HttpException::notFound('Collection not found');
+            }
+            $db->fetch('SELECT * FROM loans_or_chits WHERE id = :id FOR UPDATE', ['id' => (int) $meta['loan_id']]);
             $col = $db->fetch('SELECT * FROM collections WHERE id = :id AND deleted_at IS NULL FOR UPDATE', ['id' => $collectionId]);
             if (!$col) {
                 throw HttpException::notFound('Collection not found');
             }
-            if ($col['status'] === 'posted') {
+            $wasPosted = $col['status'] === 'posted';
+            if ($wasPosted) {
                 self::unwindAllocations($db, $collectionId);   // reverse once
             }
             $db->update('collections', [
-                'status'        => $col['status'] === 'posted' ? 'cancelled' : $col['status'],
+                'status'        => $wasPosted ? 'cancelled' : $col['status'],
                 'deleted_at'    => BusinessDate::utcNow(),
                 'cancelled_by'  => $user['id'],
                 'cancel_reason' => $reason,
             ], 'id = :id', ['id' => $collectionId]);
 
+            if ($wasPosted) {
+                self::reallocateLoan($db, (int)$col['loan_id']);
+            }
             self::syncLoanStatus($db, (int)$col['loan_id']);
 
             Audit::log('collection.delete', 'collection', 'collection', $collectionId,
@@ -467,9 +561,70 @@ final class CollectionService
                 'paid_amount'    => Money::of($newPaid),
                 'fine_paid'      => Money::of($newFine),
                 'balance_amount' => Money::of($newBalance),
+                'last_paid_date' => Money::gt($newPaid, 0) ? $inst['last_paid_date'] : null,
                 'status'         => self::deriveStatus($newBalance, $newPaid, $inst['due_date']),
                 'updated_at'     => BusinessDate::utcNow(),
             ], 'id = :id', ['id' => $inst['id']]);
+        }
+    }
+
+    /**
+     * Deterministically replay every remaining posted normal collection on a
+     * loan in chronological (collection_date ASC, id ASC) order starting from
+     * the oldest non-completed installment, preserving any manual paid_amount
+     * that had no backing collection_allocations rows.
+     */
+    private static function reallocateLoan(Database $db, int $loanId): void
+    {
+        $postedCols = $db->fetchAll(
+            "SELECT * FROM collections
+             WHERE loan_id = :l AND status = 'posted' AND deleted_at IS NULL
+               AND (collection_type IS NULL OR collection_type <> 'close_settlement')
+             ORDER BY collection_date ASC, id ASC FOR UPDATE",
+            ['l' => $loanId]
+        );
+
+        foreach ($postedCols as $c) {
+            self::unwindAllocations($db, (int) $c['id']);
+            $db->run('DELETE FROM collection_allocations WHERE collection_id = :c', ['c' => (int) $c['id']]);
+        }
+
+        // Normalize last_paid_date on installments whose paid_amount is now 0
+        $instRows = $db->fetchAll('SELECT * FROM installments WHERE loan_id = :l ORDER BY installment_no ASC FOR UPDATE', ['l' => $loanId]);
+        foreach ($instRows as $inst) {
+            $paid = Money::of($inst['paid_amount']);
+            $bal  = Money::max(Money::sub($inst['payable_amount'], $paid), 0);
+            $db->update('installments', [
+                'balance_amount' => $bal,
+                'last_paid_date' => Money::gt($paid, 0) ? $inst['last_paid_date'] : null,
+                'status'         => self::deriveStatus($bal, $paid, $inst['due_date']),
+                'updated_at'     => BusinessDate::utcNow(),
+            ], 'id = :id', ['id' => $inst['id']]);
+        }
+
+        foreach ($postedCols as $c) {
+            $startInst = $db->fetch(
+                "SELECT * FROM installments WHERE loan_id = :l AND status <> 'COMPLETED' ORDER BY installment_no ASC LIMIT 1 FOR UPDATE",
+                ['l' => $loanId]
+            );
+            if (!$startInst) {
+                $startInst = $db->fetch(
+                    "SELECT * FROM installments WHERE loan_id = :l ORDER BY installment_no DESC LIMIT 1 FOR UPDATE",
+                    ['l' => $loanId]
+                );
+            }
+            if ($startInst) {
+                self::allocate(
+                    $db,
+                    $loanId,
+                    $startInst,
+                    null,
+                    Money::of($c['amount']),
+                    Money::of($c['fine_amount']),
+                    (int) $c['id'],
+                    $c['collection_date']
+                );
+            }
         }
     }
 

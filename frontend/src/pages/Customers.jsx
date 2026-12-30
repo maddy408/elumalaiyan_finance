@@ -8,8 +8,10 @@ import { useList } from '../hooks/useList';
 import { useAuth } from '../state/AuthContext';
 import { useToast } from '../state/ToastContext';
 
+const TOWNS = ['Chinthamani', 'Puliyangudi'];
+
 const emptyForm = {
-  name: '', mobile: '', aadhar_number: '', alt_mobile: '', email: '', gender: '', dob: '',
+  name: '', mobile: '', location: '', aadhar_number: '', alt_mobile: '', email: '', gender: '', dob: '',
   address_line1: '', nominee_name: '', nominee_relation: '', nominee_mobile: '', notes: '',
 };
 
@@ -83,7 +85,15 @@ export default function Customers() {
 
   const columns = [
     { key: '_sno', header: 'S.No', render: (r, i) => (list.page - 1) * list.perPage + i + 1 },
-    { key: 'name', header: 'Customer Name', sortable: true, render: (r) => <Link to={`/customers/${r.id}`}>{r.name}</Link> },
+    {
+      key: 'name', header: 'Customer Name', sortable: true,
+      render: (r) => (
+        <>
+          <Link to={`/customers/${r.id}`}>{r.name}</Link>
+          {r.location && <span className="muted" style={{ fontSize: 11.5 }}> ({r.location})</span>}
+        </>
+      ),
+    },
     { key: 'mobile', header: 'Mobile Number', render: (r) => r.mobile || '—' },
     { key: 'customer_code', header: 'Customer Code', sortable: true },
     { key: 'address_line1', header: 'Address', render: (r) => r.address_line1 || '—' },
@@ -153,6 +163,16 @@ export default function Customers() {
                   {createErrors.nominee_name && <span className="err" style={{ fontSize: 11, color: '#f43f5e' }}>{createErrors.nominee_name}</span>}
                 </div>
 
+                {/* Town dropdown in its own single row */}
+                <div style={{ marginTop: 10 }}>
+                  <Field label="Town" error={createErrors.location}>
+                    <select value={createForm.location || ''} onChange={(e) => setCreateForm({ ...createForm, location: e.target.value })}>
+                      <option value="">Select Town…</option>
+                      {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+                    </select>
+                  </Field>
+                </div>
+
                 {/* Address in its own single row */}
                 <div className="floating-group" style={{ marginTop: 8 }}>
                   <input id="c-address" value={createForm.address_line1} onChange={(e) => setCreateForm({ ...createForm, address_line1: e.target.value })} placeholder=" " />
@@ -172,6 +192,10 @@ export default function Customers() {
           <div className="toolbar">
             <input type="search" placeholder="Search name, code, mobile, address, loan code…"
               value={list.q} onChange={(e) => list.setQ(e.target.value)} />
+            <select value={list.filters.location || ''} onChange={(e) => list.setFilter('location', e.target.value)}>
+              <option value="">All Towns</option>
+              {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+            </select>
             <select value={list.filters.status || ''} onChange={(e) => list.setFilter('status', e.target.value)}>
               <option value="">Any status</option>
               <option value="active">Active</option>
@@ -240,6 +264,12 @@ export default function Customers() {
             </Field>
             <Field label="Date of birth" error={editErrors.dob}>
               <input type="date" value={editForm.dob || ''} onChange={(e) => setEditForm({ ...editForm, dob: e.target.value })} />
+            </Field>
+            <Field label="Town" error={editErrors.location}>
+              <select value={editForm.location || ''} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}>
+                <option value="">Select Town…</option>
+                {TOWNS.map((tw) => <option key={tw} value={tw}>{tw}</option>)}
+              </select>
             </Field>
             <Field label="Address" error={editErrors.address_line1}>
               <input value={editForm.address_line1 || ''} onChange={(e) => setEditForm({ ...editForm, address_line1: e.target.value })} placeholder="e.g. 12 Main Road, Surandai, Tenkasi" />

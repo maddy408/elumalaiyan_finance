@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, money, fmtDate } from '../api/client';
 import { Field, Modal } from './ui';
 import InstallmentStatementModal from './InstallmentStatementModal';
@@ -7,6 +7,8 @@ import { useToast } from '../state/ToastContext';
 import { FiZap, FiCreditCard, FiClock, FiPrinter } from 'react-icons/fi';
 
 const today = () => new Date().toISOString().slice(0, 10);
+const toPaise = (v) => Math.round((Number(v) || 0) * 100);
+const fromPaise = (p) => Number((p / 100).toFixed(2));
 
 /**
  * Payment flow for one or more dues that were ALREADY picked via checkboxes in
@@ -67,16 +69,17 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
 
   const isSplit = splitMode && String(modeId) === String(splitMode.id);
 
-  const installmentTotal = selectedDues.reduce((s, d) => s + Number(d.balance_amount || 0), 0);
+  const installmentTotal = fromPaise(selectedDues.reduce((s, d) => s + toPaise(d.balance_amount), 0));
 
-  const cashNum = Number(cashAmount || 0);
-  const upiNum = Number(upiAmount || 0);
-  const paidNum = isSplit ? cashNum + upiNum : (paid === '' ? installmentTotal : Number(paid || 0));
-  const fineNum = Number(fine || 0);
-  const grandTotal = paidNum + fineNum;
-  const remaining = installmentTotal - paidNum;
+  const cashNum = fromPaise(toPaise(cashAmount));
+  const upiNum = fromPaise(toPaise(upiAmount));
+  const paidNum = isSplit ? fromPaise(toPaise(cashAmount) + toPaise(upiAmount)) : (paid === '' ? installmentTotal : fromPaise(toPaise(paid)));
+  const fineNum = fromPaise(toPaise(fine));
+  const grandTotal = fromPaise(toPaise(paidNum) + toPaise(fineNum));
+  const remaining = fromPaise(toPaise(installmentTotal) - toPaise(paidNum));
 
   const splitInvalid = isSplit && (cashNum < 0 || upiNum < 0 || (cashNum === 0 && upiNum === 0));
+  const submitLockRef = useRef(false);
 
   const idemKey = useMemo(
     () => `col-${loan?.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -84,6 +87,8 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
   );
 
   const submit = async () => {
+    if (submitLockRef.current || busy) return;
+    submitLockRef.current = true;
     setBusy(true); setErrors({});
     try {
       const minNo = selectedDues.length ? Math.min(...selectedDues.map((d) => Number(d.installment_no))) : 0;
@@ -122,6 +127,7 @@ export default function CollectModal({ selectedIds, loan, onClose, onDone }) {
       if (e.errors) setErrors(Object.fromEntries(Object.entries(e.errors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])));
       else toast.error(e.message);
     } finally {
+      submitLockRef.current = false;
       setBusy(false);
     }
   };

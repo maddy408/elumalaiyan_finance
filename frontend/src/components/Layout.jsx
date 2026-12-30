@@ -10,6 +10,7 @@ import {
 
 const NAV = [
   { to: '/', key: 'nav.dashboard', defaultLabel: 'Dashboard', end: true, perm: 'dashboard.view', icon: FiGrid },
+  { to: '/collection', key: 'nav.collection', defaultLabel: 'Collection', perm: 'collection.view', icon: FiLayers },
   { to: '/daily-collection', key: 'nav.daily_collection', defaultLabel: 'Daily', perm: 'collection.view', icon: FiCalendar },
   { to: '/weekly-collection', key: 'nav.weekly_collection', defaultLabel: 'Weekly', perm: 'collection.view', icon: FiCreditCard },
   { to: '/monthly-collection', key: 'nav.monthly_collection', defaultLabel: 'Monthly', perm: 'collection.view', icon: FiCreditCard },

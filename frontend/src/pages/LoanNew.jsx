@@ -13,9 +13,9 @@ const WEEKDAYS = [
 ];
 const initial = {
   customer_id: '', code: '', principal_amount: '', installment_amount: '', tenure: '',
-  frequency: 'weekly',
+  frequency: 'monthly',
   start_date: today(),
-  schedule_type: 'WEEKLY', weekday: '', employee_id: '', notes: '',
+  schedule_type: 'MONTHLY_DAILY', weekday: '', employee_id: '', notes: '',
   due_date_mode: 'auto',
 };
 const emptyDist = { amount: '', account_id: '', distributed_date: today(), new_emi_amount: '', remarks: '' };
@@ -57,18 +57,14 @@ export default function LoanNew() {
   // Address/location is NOT chosen here — a chit inherits the customer's own address text.
   const selectedCustomer = customers.find((c) => String(c.id) === String(form.customer_id));
 
-  // Repayment frequency drives the schedule engine key. Monthly keeps whatever
-  // MONTHLY_* variant is selected; daily/weekly map 1:1.
-  const SCHEDULE_FOR_FREQ = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY_DAILY' };
+  // All chits run on a monthly schedule; frequency is the customer's collection style.
   const setFrequency = (v) => setForm((f) => ({
     ...f,
     frequency: v,
-    schedule_type: v === 'monthly' && f.schedule_type?.startsWith('MONTHLY_')
-      ? f.schedule_type
-      : SCHEDULE_FOR_FREQ[v],
+    schedule_type: f.schedule_type?.startsWith('MONTHLY_') ? f.schedule_type : 'MONTHLY_DAILY',
   }));
 
-  const wantsWeekday = form.frequency === 'weekly' || form.schedule_type === 'MONTHLY_WEEKDAY';
+  const wantsWeekday = form.schedule_type === 'MONTHLY_WEEKDAY';
   const scheduleConfig = wantsWeekday && form.weekday ? { weekday: Number(form.weekday) } : undefined;
 
   const runPreview = async () => {
@@ -197,55 +193,35 @@ export default function LoanNew() {
             <Field label="Chit / principal amount *" error={errors.principal_amount}>
               <input type="number" min="1" step="0.01" value={form.principal_amount} onChange={(e) => set('principal_amount', e.target.value)} required />
             </Field>
-            <Field label="Installment Amount *" error={errors.installment_amount}>
+            <Field label="Monthly EMI Amount *" error={errors.installment_amount}>
               <input type="number" min="0.01" step="0.01" value={form.installment_amount}
                 onChange={(e) => set('installment_amount', e.target.value)} required
-                placeholder="e.g. 2000 — used exactly as entered" />
+                placeholder="e.g. 2000 — monthly installment amount" />
             </Field>
-            <Field label="Tenure (number of installments) *" error={errors.tenure}>
+            <Field label="Tenure (Months) *" error={errors.tenure}>
               <input type="number" min="1" step="1" value={form.tenure} onChange={(e) => set('tenure', e.target.value)} required />
             </Field>
-            <Field label="Due Date Schedule" error={errors.due_date_mode}>
-              <select value={form.due_date_mode} onChange={(e) => set('due_date_mode', e.target.value)}>
-                <option value="auto">Auto Due Date</option>
-                <option value="custom">Custom Due Date</option>
+            <Field label="Collection Style">
+              <select value={form.frequency} onChange={(e) => setFrequency(e.target.value)}>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
               </select>
-              {form.due_date_mode === 'custom' && (
-                <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
-                  No due dates are generated automatically. Add each installment from the Collection page once the chit is created.
-                </p>
-              )}
             </Field>
-            {form.due_date_mode === 'auto' && (
-              <>
-                <Field label="Repayment Frequency">
-                  <select value={form.frequency} onChange={(e) => setFrequency(e.target.value)}>
-                    <option value="daily">Daily</option>
-                    <option value="weekly">Weekly</option>
-                    <option value="monthly">Monthly</option>
-                  </select>
-                </Field>
-                {form.frequency === 'monthly' && (
-                  <Field label="Monthly schedule style">
-                    <select value={form.schedule_type} onChange={(e) => set('schedule_type', e.target.value)}>
-                      <option value="MONTHLY_DAILY">Calendar month (same day each month)</option>
-                      <option value="MONTHLY_WEEKDAY">Weekday cycle (e.g. every 4th Monday)</option>
-                      <option value="MONTHLY_INTERVAL">Fixed day interval</option>
-                    </select>
-                  </Field>
-                )}
-                {wantsWeekday && (
-                  <Field label="Preferred collection day (optional)">
-                    <select value={form.weekday} onChange={(e) => set('weekday', e.target.value)}>
-                      <option value="">From start date — no fixed day</option>
-                      {WEEKDAYS.map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}
-                    </select>
-                    <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
-                      Leave as “no fixed day” and the schedule simply runs weekly from the start date.
-                    </p>
-                  </Field>
-                )}
-              </>
+            <Field label="Monthly schedule style">
+              <select value={form.schedule_type} onChange={(e) => set('schedule_type', e.target.value)}>
+                <option value="MONTHLY_DAILY">Calendar month (same day each month)</option>
+                <option value="MONTHLY_WEEKDAY">Weekday cycle (e.g. every 4th Monday)</option>
+                <option value="MONTHLY_INTERVAL">Fixed day interval</option>
+              </select>
+            </Field>
+            {wantsWeekday && (
+              <Field label="Preferred collection day (optional)">
+                <select value={form.weekday} onChange={(e) => set('weekday', e.target.value)}>
+                  <option value="">From start date — no fixed day</option>
+                  {WEEKDAYS.map((d) => <option key={d.v} value={d.v}>{d.l}</option>)}
+                </select>
+              </Field>
             )}
             <Field label="Start date *" error={errors.start_date}>
               <input type="date" value={form.start_date} onChange={(e) => set('start_date', e.target.value)} required />

@@ -41,7 +41,7 @@
   --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.09);
   --shadow-xl: 0 20px 35px -10px rgba(15, 23, 42, 0.15);
 
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Noto Sans Tamil', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -2387,11 +2387,29 @@ label.mini select {
   margin-top: 4px;
   font-variant-numeric: tabular-nums;
 }
-/* Sticky report table header so long tables stay readable while scrolling */
+/* Sticky table header so long tables stay readable while scrolling */
 .card .table-wrap .grid thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+  background: #eff6ff;
+  box-shadow: inset 0 -1px 0 #cbd5e1;
+}
+
+@media (min-width: 761px) {
+  .card .table-wrap {
+    max-height: calc(100vh - 220px);
+    overflow: auto;
+  }
+}
+
+@media (min-width: 1025px) {
+  .collection-detail-grid > .card:first-child {
+    position: sticky;
+    top: 68px;
+    max-height: calc(100vh - 84px);
+    overflow-y: auto;
+  }
 }
 
 /* ============================================================================
@@ -2401,9 +2419,9 @@ label.mini select {
    1-column forms, stacked list "cards", full-screen sheets, a real drawer.
    ============================================================================ */
 
-/* ---- global guards: never let anything push the page sideways ---- */
-html, body { max-width: 100%; overflow-x: hidden; }
-#root { overflow-x: hidden; }
+/* ---- global guards: clip sideways overflow without breaking position:sticky ---- */
+html, body { max-width: 100%; overflow-x: clip; }
+#root { overflow-x: clip; }
 img, svg, video, canvas, table { max-width: 100%; }
 .main-layout { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 .top-navbar { padding-top: env(safe-area-inset-top); }

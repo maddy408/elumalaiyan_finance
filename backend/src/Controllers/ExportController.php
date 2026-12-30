@@ -86,8 +86,25 @@ class ExportController
         if ($lid = $req->queryParam('loan_id')) { $where[] = 'col.loan_id = :lid'; $params['lid'] = (int)$lid; }
         if ($cid = $req->queryParam('customer_id')) { $where[] = 'col.customer_id = :cid'; $params['cid'] = (int)$cid; }
         if ($pm = $req->queryParam('payment_mode_id')) { $where[] = 'col.payment_mode_id = :pm'; $params['pm'] = (int)$pm; }
+        if ($loc = trim((string) $req->queryParam('location', ''))) {
+            $where[] = "COALESCE(NULLIF(cu.location,''), col.location) = :loc";
+            $params['loc'] = $loc;
+        }
+        if ($freq = trim((string) $req->queryParam('frequency', ''))) {
+            $where[] = 'l.frequency = :freq';
+            $params['freq'] = $freq;
+        }
+        if (($q = trim((string) $req->queryParam('q', ''))) !== '') {
+            $where[] = '(cu.name LIKE :q OR cu.customer_code LIKE :q OR l.code LIKE :q OR col.bill_no LIKE :q OR col.receipt_no LIKE :q)';
+            $params['q'] = "%$q%";
+        }
         $rows = $db->fetchAll(
-            "SELECT col.receipt_no, col.collection_date, cu.name AS customer, l.code AS chit,
+            "SELECT col.receipt_no, col.bill_no, col.collection_date, cu.name AS customer, l.code AS chit,
+                    l.frequency,
+                    (SELECT GROUP_CONCAT(DISTINCT cg.group_name ORDER BY cg.group_name SEPARATOR ', ')
+                     FROM chit_group_members cgm
+                     JOIN chit_groups cg ON cg.id = cgm.group_id
+                     WHERE cgm.customer_id = cu.id) AS chit_group_name,
                     col.amount, col.fine_amount, col.total_amount, pm.name AS payment_mode,
                     u.name AS collected_by, COALESCE(NULLIF(cu.location,''), col.location) AS location
              FROM collections col
@@ -101,11 +118,16 @@ class ExportController
         $tot = array_sum(array_map(fn($r) => (float)$r['amount'], $rows));
         $this->done($user, 'collections');
         Xlsx::stream('collections_' . date('Ymd_His') . '.xlsx',
-            ['Receipt', 'Date', 'Customer', 'Chit', 'Amount Paid', 'Fine', 'Total', 'Payment Mode', 'Collected By', 'Location'],
-            array_map(fn($r) => [$r['receipt_no'], $r['collection_date'], $r['customer'], $r['chit'],
-                (float)$r['amount'], (float)$r['fine_amount'], (float)$r['total_amount'], $r['payment_mode'], $r['collected_by'], $r['location']], $rows),
+            ['S.No', 'Customer Name', 'Town', 'Bill No', 'Group', 'Amount', 'Date', 'Chit', 'Payment Mode', 'Collected By'],
+            array_map(function ($r, $i) {
+                $grp = ucfirst((string) $r['frequency']) . (!empty($r['chit_group_name']) ? ' (' . $r['chit_group_name'] . ')' : '');
+                return [
+                    $i + 1, $r['customer'], $r['location'] ?: '—', $r['bill_no'] ?: '—', $grp,
+                    (float)$r['amount'], $r['collection_date'], $r['chit'], $r['payment_mode'], $r['collected_by'],
+                ];
+            }, $rows, array_keys($rows)),
             [['Collections export', 'generated ' . date('Y-m-d H:i')], ['Total actual collected', $tot], ['Rows', count($rows)]],
-            [1 => 'date', 4 => 'number', 5 => 'number', 6 => 'number']);
+            [0 => 'number', 5 => 'number', 6 => 'date']);
     }
 
     public function employees(Request $req): void

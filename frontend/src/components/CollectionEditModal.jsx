@@ -50,7 +50,7 @@ export default function CollectionEditModal({ collection, onClose, onDone }) {
         cash_amount: isSplit ? Number(form.cash_amount || 0) : undefined,
         upi_amount: isSplit ? Number(form.upi_amount || 0) : undefined,
         reference_no: form.reference_no || undefined,
-        bill_no: form.bill_no || undefined,
+        bill_no: form.bill_no.trim() || null,
         remarks: form.remarks || undefined,
       });
       toast.success('Collection updated');

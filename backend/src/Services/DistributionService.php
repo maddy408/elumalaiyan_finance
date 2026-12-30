@@ -287,7 +287,7 @@ final class DistributionService
                 'updated_at'         => BusinessDate::utcNow(),
             ], 'id = :id', ['id' => $loanId]);
         }
-        ScheduleService::generate($loanId, $includePartial, $includeOverdue);
+        ScheduleService::generate($loanId, false, false);
     }
 
     private static function assertAmount($v): string

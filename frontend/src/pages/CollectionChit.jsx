@@ -13,6 +13,7 @@ import CloseChitModal from '../components/CloseChitModal';
 import EditCloseAmountModal from '../components/EditCloseAmountModal';
 import EditDueDateModal from '../components/EditDueDateModal';
 import { useAuth } from '../state/AuthContext';
+import { useI18n } from '../state/I18nContext';
 import { useToast } from '../state/ToastContext';
 import {
   FiArrowLeft, FiPrinter, FiFileText, FiDollarSign, FiCalendar, FiZap,
@@ -32,6 +33,7 @@ export default function CollectionChit() {
   const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const { can, refreshMeta } = useAuth();
+  const { t } = useI18n();
   const toast = useToast();
   const [loan, setLoan] = useState(null);
   const [error, setError] = useState(null);
@@ -234,6 +236,9 @@ export default function CollectionChit() {
               <div>
                 <Link to={`/customers/${loan.customer_id}`} style={{ fontWeight: 800, fontSize: 15, color: '#0f172a' }}>
                   {c.name}
+                  {(c.location || loan.location?.name) && (
+                    <span className="muted" style={{ fontSize: 12.5, fontWeight: 600 }}> ({c.location || loan.location?.name})</span>
+                  )}
                 </Link>
                 <div style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>{c.customer_code}</div>
               </div>
@@ -303,18 +308,20 @@ export default function CollectionChit() {
                 <thead>
                   <tr>
                     <th></th>
-                    <th>#</th>
+                    <th>{t('col.due_no', 'Due No')}</th>
                     <th>Due date</th>
-                    <th className="right">Installment Amount</th>
-                    <th className="right">Paid</th>
-                    <th className="right">Balance</th>
-                    <th>Status</th>
+                    <th>{t('col.bill_no', 'Bill No')}</th>
+                    <th className="right">{t('field.installment_amount', 'Installment Amount')}</th>
+                    <th className="right">{t('pending.paid', 'Paid')}</th>
+                    <th className="right">{t('field.balance', 'Balance')}</th>
+                    <th>{t('field.status', 'Status')}</th>
                     <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {loan.installments.map((i) => {
                     const payable = i.status !== 'COMPLETED' && (loan.status === 'active' || loan.status === 'completed');
+                    const dueLabel = `${t('col.due_prefix', 'Due')} ${i.installment_no}`;
                     return (
                       <tr key={i.id}>
                         <td data-label="" style={{ width: 30 }}>
@@ -323,8 +330,9 @@ export default function CollectionChit() {
                               style={{ width: 16, height: 16, cursor: 'pointer' }} aria-label={`Select due #${i.installment_no}`} />
                           )}
                         </td>
-                        <td data-label="#" style={{ fontWeight: 700 }}>#{i.installment_no}</td>
+                        <td data-label={t('col.due_no', 'Due No')} style={{ fontWeight: 700 }}>{dueLabel}</td>
                         <td data-label="Due date">{fmtDate(i.due_date)}</td>
+                        <td data-label={t('col.bill_no', 'Bill No')}>{i.bill_no || '—'}</td>
                         <td data-label="Installment Amount" className="right">{money(i.payable_amount)}</td>
                         <td data-label="Paid" className="right" style={{ color: '#10b981', fontWeight: 600 }}>{money(i.paid_amount)}</td>
                         <td data-label="Balance" className="right" style={{ fontWeight: 700, color: Number(i.balance_amount) > 0 ? '#f43f5e' : '#64748b' }}>

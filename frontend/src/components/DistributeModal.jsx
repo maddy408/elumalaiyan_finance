@@ -42,8 +42,6 @@ export default function DistributeModal({ loan, onClose, onDone, editRowId }) {
     distributed_date: today(),
     amount: '',
     new_emi_amount: String(loan?.installment_amount ?? ''),
-    apply_to_overdue: false,
-    apply_to_partial: false,
     account_id: officeCash?.id ? String(officeCash.id) : '',
     remarks: '',
   });
@@ -94,8 +92,6 @@ export default function DistributeModal({ loan, onClose, onDone, editRowId }) {
       distributed_date: form.distributed_date,
       amount: Number(form.amount),
       new_emi_amount: form.new_emi_amount === '' ? null : Number(form.new_emi_amount),
-      apply_to_overdue: Boolean(form.apply_to_overdue),
-      apply_to_partial: Boolean(form.apply_to_partial),
       account_id: Number(form.account_id),
       remarks: form.remarks || undefined,
     };
@@ -191,17 +187,6 @@ export default function DistributeModal({ loan, onClose, onDone, editRowId }) {
               <Field label="New EMI Amount (₹)" error={errors.new_emi_amount}>
                 <input type="number" min="0.01" step="0.01" value={form.new_emi_amount}
                   onChange={(e) => setForm({ ...form, new_emi_amount: e.target.value })} placeholder="leave blank to keep current EMI" />
-                <span className="muted" style={{ fontSize: 11 }}>Default: applies to future PENDING dues. Optional toggles below:</span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginTop: 6 }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#334155', cursor: 'pointer', textTransform: 'none' }}>
-                    <input type="checkbox" checked={!!form.apply_to_overdue} onChange={(e) => setForm({ ...form, apply_to_overdue: e.target.checked })} />
-                    Apply to Old / Overdue Pending Dues
-                  </label>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: '#92400e', cursor: 'pointer', textTransform: 'none' }}>
-                    <input type="checkbox" checked={!!form.apply_to_partial} onChange={(e) => setForm({ ...form, apply_to_partial: e.target.checked })} />
-                    Apply to Existing Partial / Last Due(s)
-                  </label>
-                </div>
               </Field>
               <Field label="Disburse From *" error={errors.account_id}>
                 <select value={form.account_id} onChange={(e) => setForm({ ...form, account_id: e.target.value })}>

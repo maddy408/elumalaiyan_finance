@@ -26,11 +26,13 @@ class CustomerController
         $q = ListQuery::search($req);
         if ($q !== '') {
             $where[] = '(c.name LIKE :q OR c.customer_code LIKE :q OR c.mobile LIKE :q
-                         OR c.address_line1 LIKE :q OR l.code LIKE :q)';
+                         OR c.address_line1 LIKE :q OR c.location LIKE :q OR l.code LIKE :q)';
             $params['q'] = '%' . $q . '%';
         }
-        // No location-based filtering: address is plain customer text, not a
-        // filterable/master-backed dimension.
+        if ($loc = trim((string) $req->queryParam('location', ''))) {
+            $where[] = 'c.location = :loc';
+            $params['loc'] = $loc;
+        }
         if ($status = $req->queryParam('status')) {
             $where[] = 'c.status = :status';
             $params['status'] = $status;
@@ -57,7 +59,7 @@ class CustomerController
 
         $rows = $db->fetchAll(
             "SELECT DISTINCT c.id, c.customer_code, c.name, c.mobile, c.status,
-                    c.address_line1,
+                    c.address_line1, c.location,
                     (SELECT COUNT(*) FROM loans_or_chits lc WHERE lc.customer_id = c.id AND lc.status = 'active') AS active_loans,
                     c.created_at
              $base

@@ -119,9 +119,11 @@ $router->post('/api/collections/{id}/cancel',         [$collection, 'cancel']);
 $router->post('/api/collections/{id}/reverse',        [$collection, 'reverse']);
 $router->delete('/api/collections/{id}',              [$collection, 'destroy']);
 
-/* ---- daily register ---- */
+/* ---- daily, weekly & monthly register ---- */
 $dailyReg = new \App\Controllers\DailyRegisterController();
 $router->get('/api/daily-register',                   [$dailyReg, 'index']);
+$router->get('/api/weekly-register',                  [$dailyReg, 'weekly']);
+$router->get('/api/monthly-register',                 [$dailyReg, 'monthly']);
 
 /* ---- monthly chit groups ---- */
 $monthlyGroups = new \App\Controllers\MonthlyGroupController();

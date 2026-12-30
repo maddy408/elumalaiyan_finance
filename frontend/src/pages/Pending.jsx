@@ -123,13 +123,13 @@ export default function Pending({ hideTitle = false }) {
         );
 
         const displayDues = activeTab === 'overdue'
-          ? dues.filter((d) => d.status === 'OVERDUE')
+          ? dues.filter((d) => d.status === 'OVERDUE' || Number(d.is_overdue) === 1)
           : dues;
 
         if (displayDues.length === 0) return null;
 
         const totalCustomerPending = displayDues.reduce((sum, d) => sum + Number(d.balance_amount || 0), 0);
-        const overdueCount = displayDues.filter((d) => d.status === 'OVERDUE').length;
+        const overdueCount = displayDues.filter((d) => d.status === 'OVERDUE' || Number(d.is_overdue) === 1).length;
 
         return (
           <div className="card" key={c.customer_id} style={{ marginBottom: 16 }}>

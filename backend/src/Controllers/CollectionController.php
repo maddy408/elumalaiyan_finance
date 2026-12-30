@@ -55,8 +55,10 @@ class CollectionController
             $where[] = 'l.status = :status_filter';
             $params['status_filter'] = $statusFilter;
         }
-        // No location-based filtering: address is plain customer text, not a
-        // filterable/master-backed dimension.
+        if ($loc = trim((string) $req->queryParam('location', ''))) {
+            $where[] = "COALESCE(NULLIF(c.location,''), l.location) = :loc";
+            $params['loc'] = $loc;
+        }
         if ($st  = $req->queryParam('schedule_type')) { $where[] = 'l.schedule_type = :st'; $params['st'] = $st; }
         $onlyDue = $req->queryParam('only_due') === '1';
 
@@ -298,6 +300,14 @@ class CollectionController
         if ($cid  = $req->queryParam('customer_id')) { $where[] = 'col.customer_id = :cid'; $params['cid'] = (int)$cid; }
         if ($pm   = $req->queryParam('payment_mode_id')) { $where[] = 'col.payment_mode_id = :pm'; $params['pm'] = (int)$pm; }
         if ($stt  = $req->queryParam('status')) { $where[] = 'col.status = :stt'; $params['stt'] = $stt; }
+        if ($loc = trim((string) $req->queryParam('location', ''))) {
+            $where[] = "COALESCE(NULLIF(cu.location,''), col.location) = :loc";
+            $params['loc'] = $loc;
+        }
+        if ($freq = trim((string) $req->queryParam('frequency', ''))) {
+            $where[] = 'l.frequency = :freq';
+            $params['freq'] = $freq;
+        }
         if ($bn   = $req->queryParam('bill_no')) { $where[] = 'col.bill_no LIKE :bn'; $params['bn'] = "%$bn%"; }
 
         $whereSql = implode(' AND ', $where);
@@ -309,15 +319,29 @@ class CollectionController
                JOIN payment_modes pm ON pm.id = col.payment_mode_id
                WHERE $whereSql";
         $total = (int)$db->scalar("SELECT COUNT(*) $bs", $params);
+        $totalAmount = (float)$db->scalar("SELECT COALESCE(SUM(col.amount), 0) $bs", $params);
         $rows = $db->fetchAll(
             "SELECT col.id, col.receipt_no, col.collection_date, col.amount, col.fine_amount,
                     col.total_amount, col.status, col.reference_no, col.bill_no, col.loan_id,
-                    l.code AS loan_code, cu.id AS customer_id, cu.name AS customer_name, cu.customer_code,
+                    l.code AS loan_code, l.frequency,
+                    cu.id AS customer_id, cu.name AS customer_name, cu.customer_code,
+                    COALESCE(NULLIF(cu.location,''), col.location) AS location,
+                    (SELECT GROUP_CONCAT(DISTINCT cg.group_name ORDER BY cg.group_name SEPARATOR ', ')
+                     FROM chit_group_members cgm
+                     JOIN chit_groups cg ON cg.id = cgm.group_id
+                     WHERE cgm.customer_id = cu.id) AS chit_group_name,
                     pm.name AS payment_mode
              $bs ORDER BY col.collection_date DESC, col.id DESC LIMIT $perPage OFFSET $offset",
             $params
         );
-        Response::paginated($rows, $total, ListQuery::page($req), $perPage);
+        $page = ListQuery::page($req);
+        Response::ok($rows, 'OK', [
+            'total'       => $total,
+            'page'        => $page,
+            'per_page'    => $perPage,
+            'total_pages' => $perPage > 0 ? (int)ceil($total / $perPage) : 1,
+            'summary'     => ['total_amount' => number_format($totalAmount, 2, '.', '')],
+        ]);
     }
 
     /**

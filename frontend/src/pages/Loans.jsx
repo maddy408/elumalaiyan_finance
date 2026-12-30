@@ -12,7 +12,7 @@ import { FiFileText, FiX, FiPlusCircle } from 'react-icons/fi';
 const today = () => new Date().toISOString().slice(0, 10);
 const initialForm = {
   customer_id: '', code: '', principal_amount: '', installment_amount: '', tenure: '',
-  frequency: 'weekly', start_date: today(), schedule_type: 'WEEKLY', notes: '',
+  frequency: 'monthly', start_date: today(), schedule_type: 'MONTHLY_DAILY', notes: '',
   due_date_mode: 'auto',
 };
 
@@ -56,11 +56,10 @@ export default function Loans() {
   });
   const selectedCustomer = customers.find((c) => String(c.id) === String(form.customer_id));
 
-  const SCHEDULE_FOR_FREQ = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY_DAILY' };
   const setFrequency = (v) => setForm((f) => ({
     ...f,
     frequency: v,
-    schedule_type: v === 'monthly' && f.schedule_type?.startsWith('MONTHLY_') ? f.schedule_type : SCHEDULE_FOR_FREQ[v],
+    schedule_type: 'MONTHLY_DAILY',
   }));
 
   const handleCreateChit = async (e) => {
@@ -77,11 +76,11 @@ export default function Loans() {
         account_type: 'chit',
         principal_amount: Number(form.principal_amount),
         installment_amount: Number(form.installment_amount),
-        tenure: form.due_date_mode === 'custom' ? Math.max(1, customRows.length) : Number(form.tenure),
+        tenure: Number(form.tenure),
         frequency: form.frequency,
         start_date: form.start_date,
-        schedule_type: form.schedule_type,
-        due_date_mode: form.due_date_mode,
+        schedule_type: 'MONTHLY_DAILY',
+        due_date_mode: 'auto',
         code: form.code.trim() || undefined,
         notes: form.notes || undefined,
       };
@@ -317,19 +316,17 @@ export default function Loans() {
                     <input type="number" min="1" step="0.01" value={form.principal_amount} onChange={(e) => setF('principal_amount', e.target.value)} required placeholder="e.g. 50000" />
                   </Field>
 
-                  <Field label="Installment *" error={formErrors.installment_amount}>
+                  <Field label="Monthly EMI *" error={formErrors.installment_amount}>
                     <input type="number" min="0.01" step="0.01" value={form.installment_amount} onChange={(e) => setF('installment_amount', e.target.value)} required placeholder="e.g. 2000" />
                   </Field>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: form.due_date_mode === 'custom' ? '1fr' : '1fr 1fr', gap: 10 }}>
-                  {form.due_date_mode !== 'custom' && (
-                    <Field label="Tenure *" error={formErrors.tenure}>
-                      <input type="number" min="1" step="1" value={form.tenure} onChange={(e) => setF('tenure', e.target.value)} required placeholder="Installments count" />
-                    </Field>
-                  )}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <Field label="Tenure (Months) *" error={formErrors.tenure}>
+                    <input type="number" min="1" step="1" value={form.tenure} onChange={(e) => setF('tenure', e.target.value)} required placeholder="Months count" />
+                  </Field>
 
-                  <Field label="Frequency">
+                  <Field label="Collection Style">
                     <select value={form.frequency} onChange={(e) => setFrequency(e.target.value)}>
                       <option value="daily">Daily</option>
                       <option value="weekly">Weekly</option>
@@ -337,35 +334,6 @@ export default function Loans() {
                     </select>
                   </Field>
                 </div>
-
-                <Field label="Due Date Schedule">
-                  <select value={form.due_date_mode} onChange={(e) => { setF('due_date_mode', e.target.value); setCustomRows([]); }}>
-                    <option value="auto">Auto Due Date</option>
-                    <option value="custom">Custom Due Date</option>
-                  </select>
-
-                </Field>
-
-                {form.due_date_mode === 'custom' && (
-                  <div className="field">
-                  
-                    {customRows.length > 0 ? (
-                      <div style={{ border: '1px solid var(--line)', borderRadius: 8, overflow: 'hidden' }}>
-                        {customRows.map((row, idx) => (
-                          <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 10px', fontSize: 12, borderBottom: '1px solid #f1f5f9' }}>
-                            <span>#{row.installment_no} · {row.due_date} · {money(row.payable_amount)}</span>
-                            <button type="button" className="btn-icon danger" title="Remove" style={{ width: 22, height: 22 }}
-                              onClick={() => setCustomRows((rows) => rows.filter((_, i) => i !== idx))}>
-                              <FiX size={12} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="muted" style={{ fontSize: 12, margin: '4px 0 0' }}></p>
-                    )}
-                  </div>
-                )}
 
                 <button className="btn" style={{ width: '100%', marginTop: 8 }} disabled={formBusy || !form.customer_id}>
                   {formBusy ? 'Creating…' : ' Create Chit'}
@@ -452,7 +420,7 @@ export default function Loans() {
                 <option value="closed">Closed / Cancelled</option>
               </select>
             </Field>
-            <Field label="Installment Amount">
+            <Field label="Monthly EMI">
               <input type="number" min="0.01" step="0.01" value={edit.installment_amount}
                 onChange={(e) => setEdit({ ...edit, installment_amount: e.target.value })} />
             </Field>
@@ -460,19 +428,18 @@ export default function Loans() {
               <input type="number" min="0" step="0.01" value={edit.principal_amount}
                 onChange={(e) => setEdit({ ...edit, principal_amount: e.target.value })} />
             </Field>
-            <Field label="Tenure">
+            <Field label="Tenure (Months)">
               <input type="number" min="1" step="1" value={edit.tenure}
                 onChange={(e) => setEdit({ ...edit, tenure: e.target.value })} />
             </Field>
-            <Field label="Repayment Frequency">
+            <Field label="Collection Style">
               <select value={edit.frequency} onChange={(e) => {
                 const v = e.target.value;
-                const st = { daily: 'DAILY', weekly: 'WEEKLY', monthly: 'MONTHLY_DAILY' };
                 setEdit({
                   ...edit,
                   frequency: v,
-                  schedule_type: v === 'monthly' && String(edit.schedule_type).startsWith('MONTHLY_')
-                    ? edit.schedule_type : st[v],
+                  schedule_type: String(edit.schedule_type).startsWith('MONTHLY_')
+                    ? edit.schedule_type : 'MONTHLY_DAILY',
                 });
               }}>
                 <option value="daily">Daily</option>
@@ -483,15 +450,6 @@ export default function Loans() {
             <Field label="Start date">
               <input type="date" value={edit.start_date} onChange={(e) => setEdit({ ...edit, start_date: e.target.value })} />
             </Field>
-            {edit.frequency === 'monthly' && (
-              <Field label="Monthly schedule style">
-                <select value={edit.schedule_type} onChange={(e) => setEdit({ ...edit, schedule_type: e.target.value })}>
-                  <option value="MONTHLY_DAILY">Calendar month</option>
-                  <option value="MONTHLY_WEEKDAY">Weekday cycle</option>
-                  <option value="MONTHLY_INTERVAL">Fixed day interval</option>
-                </select>
-              </Field>
-            )}
           </div>
           <Field label="Notes">
             <textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
