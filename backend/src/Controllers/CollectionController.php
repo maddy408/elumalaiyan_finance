@@ -320,6 +320,7 @@ class CollectionController
                WHERE $whereSql";
         $total = (int)$db->scalar("SELECT COUNT(*) $bs", $params);
         $totalAmount = (float)$db->scalar("SELECT COALESCE(SUM(col.amount), 0) $bs", $params);
+        $dir = strtoupper((string) $req->queryParam('order', 'DESC')) === 'ASC' ? 'ASC' : 'DESC';
         $rows = $db->fetchAll(
             "SELECT col.id, col.receipt_no, col.collection_date, col.amount, col.fine_amount,
                     col.total_amount, col.status, col.reference_no, col.bill_no, col.remarks, col.loan_id,
@@ -332,7 +333,7 @@ class CollectionController
                      JOIN chit_groups cg ON cg.id = cgm.group_id
                      WHERE cgm.customer_id = cu.id) AS chit_group_name,
                     pm.name AS payment_mode, pm.code AS payment_mode_code
-             $bs ORDER BY col.collection_date DESC, col.id DESC LIMIT $perPage OFFSET $offset",
+             $bs ORDER BY col.collection_date $dir, col.id $dir LIMIT $perPage OFFSET $offset",
             $params
         );
         $page = ListQuery::page($req);

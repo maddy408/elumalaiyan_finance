@@ -98,6 +98,7 @@ class ExportController
             $where[] = '(cu.name LIKE :q OR cu.customer_code LIKE :q OR l.code LIKE :q OR col.bill_no LIKE :q OR col.receipt_no LIKE :q)';
             $params['q'] = "%$q%";
         }
+        $dir = strtoupper((string) $req->queryParam('order', 'DESC')) === 'ASC' ? 'ASC' : 'DESC';
         $rows = $db->fetchAll(
             "SELECT col.receipt_no, col.bill_no, col.collection_date, cu.name AS customer, l.code AS chit,
                     l.frequency,
@@ -112,7 +113,7 @@ class ExportController
              JOIN customers cu ON cu.id = col.customer_id
              JOIN payment_modes pm ON pm.id = col.payment_mode_id
              LEFT JOIN users u ON u.id = col.collected_by
-             WHERE " . implode(' AND ', $where) . " ORDER BY col.collection_date DESC, col.id DESC",
+             WHERE " . implode(' AND ', $where) . " ORDER BY col.collection_date $dir, col.id $dir",
             $params
         );
         $tot = array_sum(array_map(fn($r) => (float)$r['amount'], $rows));

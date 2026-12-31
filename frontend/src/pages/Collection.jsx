@@ -45,6 +45,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
         location: loc || undefined,
         frequency: freq || undefined,
         q: q || undefined,
+        order: 'asc',
         per_page: 200,
       },
     })
@@ -421,6 +422,7 @@ export default function Collection({ defaultSchedule = '', pageTitle = 'Collecti
                     location: entryTown || undefined,
                     frequency: entryFreq || undefined,
                     q: entryQ || undefined,
+                    order: 'asc',
                   }).catch((e) => toast.error(e.message))
                 }
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
